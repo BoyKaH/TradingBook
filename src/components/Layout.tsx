@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSessions } from '../lib/activeSession'
 import { MODE_LABEL, setMode, useMode, type Mode } from '../lib/mode'
@@ -25,6 +25,12 @@ function applyTheme(t: Theme) {
     if (t === 'auto') localStorage.removeItem(THEME_KEY)
     else localStorage.setItem(THEME_KEY, t)
   } catch { /* stockage indisponible : le thème reste pour cette visite */ }
+}
+
+// Onglet PEA : affiché sauf si on l'a masqué dans les réglages de ce navigateur.
+const PEA_KEY = 'tradingbook:pea-tab'
+function readPea(): boolean {
+  try { return localStorage.getItem(PEA_KEY) !== 'off' } catch { return true }
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -69,7 +75,7 @@ function useNavPuck() {
 }
 
 // Réglages rares (thème, déconnexion) rangés derrière un seul bouton : la barre tient sur une ligne.
-function SettingsMenu({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
+function SettingsMenu({ theme, onTheme, pea, onPea }: { theme: Theme; onTheme: (t: Theme) => void; pea: boolean; onPea: (show: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -90,7 +96,7 @@ function SettingsMenu({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =>
 
   return (
     <div className="settings" ref={box}>
-      <button ref={btn} type="button" className="settings-btn" aria-label="Réglages : thème et déconnexion" title="Réglages" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={btn} type="button" className="settings-btn" aria-label="Réglages : thème, onglet PEA et déconnexion" title="Réglages" aria-expanded={open} onClick={() => setOpen(!open)}>
         <GearIcon />
       </button>
       {open && (
@@ -99,6 +105,12 @@ function SettingsMenu({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =>
           <div className="seg theme-seg" role="group" aria-labelledby="theme-label">
             {(Object.keys(THEME_LABEL) as Theme[]).map(t => (
               <button key={t} type="button" className={theme === t ? 'on' : ''} aria-pressed={theme === t} onClick={() => onTheme(t)}>{THEME_LABEL[t]}</button>
+            ))}
+          </div>
+          <span className="settings-label" id="pea-label">Onglet PEA</span>
+          <div className="seg theme-seg" role="group" aria-labelledby="pea-label">
+            {([true, false] as const).map(v => (
+              <button key={String(v)} type="button" className={pea === v ? 'on' : ''} aria-pressed={pea === v} onClick={() => onPea(v)}>{v ? 'Affiché' : 'Masqué'}</button>
             ))}
           </div>
           <button type="button" className="logout" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>
@@ -129,6 +141,17 @@ export function Layout() {
   // Une nouvelle page commence en haut.
   const { pathname } = useLocation()
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
+
+  const [pea, setPea] = useState(readPea)
+  const navigate = useNavigate()
+  function choosePea(show: boolean) {
+    setPea(show)
+    try {
+      if (show) localStorage.removeItem(PEA_KEY)
+      else localStorage.setItem(PEA_KEY, 'off')
+    } catch { /* stockage indisponible : le choix vaut pour cette visite */ }
+    if (!show && pathname === '/pea') navigate('/saisie')
+  }
 
   // La barre d'état du téléphone prend la couleur de la coque (carnet et thème).
   useEffect(() => {
@@ -170,7 +193,7 @@ export function Layout() {
           {mode === 'backtest' && <NavLink to="/analyse">Analyse</NavLink>}
           <NavLink to="/sessions">Sessions</NavLink>
           <NavLink to="/colonnes">Colonnes</NavLink>
-          <NavLink to="/pea">PEA</NavLink>
+          {pea && <NavLink to="/pea">PEA</NavLink>}
         </nav>
         <div className="topbar-right">
           <label className="session-picker">
@@ -180,7 +203,7 @@ export function Layout() {
               {open.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          <SettingsMenu theme={theme} onTheme={chooseTheme} />
+          <SettingsMenu theme={theme} onTheme={chooseTheme} pea={pea} onPea={choosePea} />
         </div>
       </header>
       {error && <p className="error shell-error" role="alert">{error} <button type="button" className="link" onClick={() => { reload().catch(() => { /* le message reste affiché */ }) }}>Réessayer</button></p>}
