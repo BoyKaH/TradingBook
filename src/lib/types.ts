@@ -41,7 +41,7 @@ export interface Trade {
   session_id: string
   trade_date: string
   trade_time: string | null
-  direction: 'Long' | 'Short'
+  direction: 'Long' | 'Short' | null   // vide seulement sur un « observé, pas pris »
   tv_links: string | null
   r_target: number | null      // vide dans le journal
   /** Journal : résultat réalisé en R, saisi à la main. Absent en backtest. */

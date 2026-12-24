@@ -17,7 +17,7 @@ export interface Dimension {
 
 export function buildDimensions(fields: Field[], tagInfo: (fieldId: string) => { values: string[]; label: string } | null = () => null): Dimension[] {
   const dims: Dimension[] = [
-    { key: 'direction', label: 'Sens', order: ['Long', 'Short'], values: t => [t.direction] },
+    { key: 'direction', label: 'Sens', order: ['Long', 'Short'], values: t => t.direction ? [t.direction] : [] },
     { key: 'weekday', label: 'Jour', order: JOURS, values: t => [JOURS[(new Date(t.trade_date + 'T12:00:00').getDay() + 6) % 7]] },
     {
       key: 'hour', label: 'Heure', order: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + 'h'),

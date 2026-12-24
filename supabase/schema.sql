@@ -48,7 +48,7 @@ create table if not exists public.trades (
   session_id    uuid not null references public.sessions(id) on delete cascade,
   trade_date    date not null,
   trade_time    time,
-  direction     text not null check (direction in ('Long','Short')),
+  direction     text check (direction in ('Long','Short')),
   tv_links      text,
   r_target      numeric check (r_target > 0),   -- vide dans le journal
   result_r      numeric,                       -- journal : résultat réalisé en R

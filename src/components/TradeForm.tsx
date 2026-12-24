@@ -171,10 +171,10 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const canObserve = journal && !(editing && rObtenu(editing) !== null)
   const result = observed ? null : parseR(d.result ?? '')
   // Journal : ce qui sera signalé « à compléter » si on enregistre maintenant.
-  const later: Missing[] = !journal || observed ? [] : [
-    ...(result === null ? [{ key: 'result', label: 'Résultat' }] : []),
+  const later: Missing[] = !journal ? [] : [
+    ...(!observed && result === null ? [{ key: 'result', label: 'Résultat' }] : []),
     ...(!hasCaptures(d.tv_links) ? [{ key: 'tv_links', label: 'Captures' }] : []),
-    ...fields.filter(f => f.required && isEmpty(d.custom[f.id])).map(f => ({ key: f.id, label: f.label })),
+    ...(observed ? [] : fields.filter(f => f.required && isEmpty(d.custom[f.id])).map(f => ({ key: f.id, label: f.label }))),
   ]
   const rMax = parseR(d.r_max)
   // Le verdict se pose avant le résultat : déjà enregistré, ou résultat saisi, il ne bouge plus.
@@ -186,7 +186,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
   const blocking: Missing[] = [
     ...(!d.trade_date ? [{ key: 'trade_date', label: 'Date' }] : []),
     ...(journal && !d.trade_time ? [{ key: 'trade_time', label: 'Heure' }] : []),
-    ...(!d.direction ? [{ key: 'direction', label: 'Sens' }] : []),
+    // Une simple observation (une réaction du prix) n'a pas forcément de sens.
+    ...(!observed && !d.direction ? [{ key: 'direction', label: 'Sens' }] : []),
     // Journal : la date, l'heure et le sens suffisent ; le reste peut attendre.
     ...(journal
       ? (Number.isNaN(result) ? [{ key: 'result', label: 'Résultat (un nombre, ex. 1,8 ou -1)' }] : [])
@@ -253,7 +254,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
         session_id: editing?.session_id ?? sessionId,
         trade_date: d.trade_date,
         trade_time: d.trade_time || null,
-        direction: d.direction!,
+        direction: d.direction,
         tv_links: d.tv_links.trim() || null,
         ...(journal
           // L'issue se déduit du signe du résultat ; « Non résolu » tant qu'il est vide.
@@ -307,7 +308,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
     </label>
   )
   const directionFld = (
-    <Group key={'direction' + round} label="Sens *" fieldKey="direction" invalid={invalid.has('direction')}>
+    <Group key={'direction' + round} label={observed ? 'Sens' : 'Sens *'} fieldKey="direction" invalid={invalid.has('direction')}>
       <Chips options={['Long', 'Short']} shortcuts={{ l: 'Long', s: 'Short' }} value={d.direction} onChange={v => set('direction', v as Draft['direction'])} />
     </Group>
   )

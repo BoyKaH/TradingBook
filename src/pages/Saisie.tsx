@@ -142,7 +142,7 @@ export function SaisiePage() {
     const r = rObtenu(saved)
     say(`${Obs} n° ${n} ${id ? 'modifié' + e : 'enregistré' + e}${r === null ? '' : ' · ' + rf(r)}`)
     flash(saved.id)
-    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (saved.observed ? 'Observé' : r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
+    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction ?? '', outcome: saved.outcome, label: journal ? (saved.observed ? 'Observé' : r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
   function say(msg: string) {

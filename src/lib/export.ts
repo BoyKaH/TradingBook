@@ -51,7 +51,7 @@ export function buildCsv(mode: Mode, sessions: Session[], trades: Trade[], field
     'Captures', 'Commentaire',
   ]
   const rows = exported.map(({ s, t, n }) => [
-    text(s.name), String(n), t.trade_date, jour(t.trade_date), hm(t.trade_time), t.direction, t.conforme == null ? '' : t.conforme ? 'Oui' : 'Non',
+    text(s.name), String(n), t.trade_date, jour(t.trade_date), hm(t.trade_time), t.direction ?? '', t.conforme == null ? '' : t.conforme ? 'Oui' : 'Non',
     ...(journal
       ? [num(rObtenu(t)), t.observed ? 'Oui' : 'Non', text(t.observed_reason), t.observed_outcome ?? '']
       : [t.outcome, num(rObtenu(t)), num(t.r_target), t.outcome_no_be ?? '', num(rSansBe(t)), num(t.r_max), hm(t.end_time), ...(withContract ? [text(t.contract)] : [])]),

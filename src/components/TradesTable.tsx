@@ -88,7 +88,7 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onlyObserv
                 <td className="sticky-col num-col muted">{n}</td>
                 <td className="c-date"><span className="day">{jour(t.trade_date).slice(0, 3).toLowerCase()}.</span> {dateFr(t.trade_date)}</td>
                 <td className="c-time">{t.trade_time?.slice(0, 5)}</td>
-                <td className="c-dir">{t.direction}</td>
+                <td className="c-dir">{t.direction ?? '—'}</td>
                 {judged && <td className="opt" data-label="Conforme">{t.conforme == null ? '' : t.conforme ? 'Oui' : 'Non'}</td>}
                 {!journal && <td className="c-out"><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>}
                 <td className={'c-r num ' + (r === null ? '' : r < 0 ? 'neg' : r > 0 ? 'pos' : '')}>{t.observed
