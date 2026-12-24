@@ -921,3 +921,14 @@ p { text-wrap: pretty; }
 .resultat label.observed-check:has(:disabled) { opacity: .5; cursor: default; }
 .resultat label.observed-check input { width: 16px; height: 16px; flex: none; margin: 0; }
 .conformity thead th:first-child { text-align: left; }
+
+/* PEA : calculateur de taille de position */
+.pea-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pea-form, .pea-out { display: flex; flex-direction: column; gap: 14px; }
+.pea-form input { width: 100%; }
+.pea-out p { margin: 0; font-size: 13px; }
+.pea-shares { font-family: var(--num); font-size: 56px; line-height: 1; font-weight: 600; }
+.pea-out dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+.pea-out dt, .pea-out dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--rule-soft); }
+.pea-out dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .pea-grid { grid-template-columns: 1fr; } }
