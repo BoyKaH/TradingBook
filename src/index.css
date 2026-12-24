@@ -914,7 +914,10 @@ p { text-wrap: pretty; }
 .conformity th, .conformity td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--rule-soft); }
 .conformity tbody th { text-align: left; }
 .verdict-locked { margin: 0; }
-.observed-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.observed-check input { width: auto; }
-.fld > label.observed-check { flex-direction: row; align-items: center; justify-content: flex-start; }
+/* « Observé, pas pris » : une ligne pleine largeur, case puis texte */
+.resultat label.observed-check { flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--rule-strong); border-radius: 4px; cursor: pointer; }
+.resultat label.observed-check:hover { border-color: var(--muted); }
+.resultat label.observed-check:has(:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.resultat label.observed-check:has(:disabled) { opacity: .5; cursor: default; }
+.resultat label.observed-check input { width: 16px; height: 16px; flex: none; margin: 0; }
 .conformity thead th:first-child { text-align: left; }
