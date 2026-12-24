@@ -58,6 +58,10 @@ create table if not exists public.trades (
   end_time      time,                -- fin d'observation (trade non résolu)
   comment       text,
   contract      text,                -- backtest : contrat travaillé (ex. MNQZ2026)
+  conforme      boolean,             -- conforme à mes conditions, jugé avant le résultat
+  observed      boolean,             -- journal : observé, pas pris (hors stats)
+  observed_reason  text,
+  observed_outcome text check (observed_outcome in ('TP','SL','BE')),
   custom        jsonb not null default '{}'::jsonb,
   created_at    timestamptz not null default now()
 );

@@ -10,6 +10,7 @@ export const hasCaptures = (text: string | null | undefined) => Boolean(text?.tr
 /** Journal : ce qu'il reste à remplir sur un trade. Le commentaire ne compte jamais. */
 export function missingOf(t: Trade, fields: Field[]): Missing[] {
   const out: Missing[] = []
+  if (t.observed) return out
   if (rObtenu(t) === null) out.push({ key: 'result', label: 'Résultat' })
   if (!hasCaptures(t.tv_links)) out.push({ key: 'tv_links', label: 'Captures' })
   for (const f of fields) if (f.active && f.required && isEmpty(t.custom[f.id])) out.push({ key: f.id, label: f.label })

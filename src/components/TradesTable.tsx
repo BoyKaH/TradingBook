@@ -21,10 +21,11 @@ function tvLinks(text: string | null) {
   return out
 }
 
-export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete, trades, fields, editingId, flashId = null, onEdit, onDelete }: {
+export function TradesTable({ noun = 'observation', onlyTodo = false, onlyObserved = false, onComplete, trades, fields, editingId, flashId = null, onEdit, onDelete }: {
   noun?: 'observation' | 'trade'
   /** Journal : n'afficher que les trades à compléter. */
   onlyTodo?: boolean
+  onlyObserved?: boolean
   /** Journal : ouvre un trade sur le champ manquant. */
   onComplete?: (t: Trade, key: string) => void
   trades: Trade[]
@@ -47,11 +48,12 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
   const journal = noun === 'trade'
   // numérotation chronologique, affichage du plus récent au plus ancien
   const rows = trades.map((t, i) => ({ t, n: i + 1, todo: journal ? missingOf(t, fields) : [] }))
-    .filter(r => !onlyTodo || r.todo.length > 0).reverse()
+    .filter(r => !onlyTodo || r.todo.length > 0).filter(r => !onlyObserved || r.t.observed).reverse()
   const shown = rows.slice(0, limit)
   const hidden = rows.length - shown.length
   // La colonne n'apparaît qu'une fois un contrat noté.
   const contract = !journal && trades.some(t => t.contract)
+  const judged = trades.some(t => t.conforme != null)
   const mouse = window.matchMedia('(pointer: fine)').matches
 
   return (
@@ -63,6 +65,7 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
             <th className="sticky-col actions-col"><span className="sr-only">Actions</span></th>
             <th className="sticky-col num-col">n°</th>
             <th>Date</th><th>Heure</th><th>Sens</th>
+            {judged && <th>Conforme</th>}
             {journal ? <><th>Résultat</th><th>À compléter</th></> : <><th>Issue</th><th>R obtenu</th>{contract && <th>Contrat</th>}<th>R target</th></>}
             <th>Captures</th>
             {fields.map(f => <th key={f.id}>{f.label}</th>)}
@@ -86,8 +89,11 @@ export function TradesTable({ noun = 'observation', onlyTodo = false, onComplete
                 <td className="c-date"><span className="day">{jour(t.trade_date).slice(0, 3).toLowerCase()}.</span> {dateFr(t.trade_date)}</td>
                 <td className="c-time">{t.trade_time?.slice(0, 5)}</td>
                 <td className="c-dir">{t.direction}</td>
+                {judged && <td className="opt" data-label="Conforme">{t.conforme == null ? '' : t.conforme ? 'Oui' : 'Non'}</td>}
                 {!journal && <td className="c-out"><span className={'tag tag-' + t.outcome.replace(' ', '')}>{t.outcome}</span></td>}
-                <td className={'c-r num ' + (r === null ? '' : r < 0 ? 'neg' : r > 0 ? 'pos' : '')}><b>{fmtR(r)}</b></td>
+                <td className={'c-r num ' + (r === null ? '' : r < 0 ? 'neg' : r > 0 ? 'pos' : '')}>{t.observed
+                  ? <><span className="tag">Observé, pas pris</span>{(t.observed_outcome || t.observed_reason) && <span className="muted small"> {[t.observed_outcome && 'théorique ' + t.observed_outcome, t.observed_reason].filter(Boolean).join(' · ')}</span>}</>
+                  : <b>{fmtR(r)}</b>}</td>
                 {journal && <td className="c-todo wrap">
                   {todo.map(m => <button key={m.key} type="button" className="todo-chip" onClick={() => onComplete?.(t, m.key)} aria-label={`Compléter ${m.label} du trade ${n}`}>{m.label}</button>)}
                 </td>}

@@ -8,12 +8,14 @@ import { PageHead } from '../components/PageHead'
 import { EmptyState } from '../components/EmptyState'
 import { dateFr, nf, pct, rf, tone } from '../lib/format'
 import { Compare } from '../components/Compare'
+import { Conformity } from '../components/Conformity'
+import { Observed } from '../components/Observed'
 import { Macros } from '../components/Macros'
 import { useMode } from '../lib/mode'
 
 
 export function DashboardPage() {
-  const { f, setF, sessionIds, trades: filtered, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
+  const { f, setF, sessionIds, trades: filtered, observed, totalInPeriod, periodTrades, dims, loading, error } = useTradeFilters()
   const s = useMemo(() => computeStats(filtered, f.mode), [filtered, f.mode])
   const journal = useMode() === 'journal'
   // Pendant le chargement, on n'affiche pas des zéros calculés sur une liste vide.
@@ -33,6 +35,7 @@ export function DashboardPage() {
         </div>
       )}
 
+      {journal && <Observed trades={observed} />}
       {!loading && s.counted === 0 ? <EmptyState shown={filtered.length} inPeriod={totalInPeriod} total={filtered.length} sessions={sessionIds.length} /> :
       <div className={'dash-body' + (loading ? ' loading' : '')}>
         <dl className="kpis" aria-busy={loading}>
@@ -59,6 +62,7 @@ export function DashboardPage() {
           </Kpi>
         </dl>
 
+        <Conformity trades={filtered} mode={f.mode} />
         {journal && <Compare dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} />}
         <Macros dims={dims} periodTrades={periodTrades} criteria={f.criteria} mode={f.mode} />
 

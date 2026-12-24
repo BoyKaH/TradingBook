@@ -908,3 +908,13 @@ p { text-wrap: pretty; }
 .toi-settings { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--card-2); }
 .toi-table td, .toi-table th { white-space: nowrap; vertical-align: middle; }
 .toi-table input[type="time"] { width: 7.5em; }
+
+/* Grille conforme × résultat */
+.conformity { width: 100%; border-collapse: collapse; }
+.conformity th, .conformity td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--rule-soft); }
+.conformity tbody th { text-align: left; }
+.verdict-locked { margin: 0; }
+.observed-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.observed-check input { width: auto; }
+.fld > label.observed-check { flex-direction: row; align-items: center; justify-content: flex-start; }
+.conformity thead th:first-child { text-align: left; }

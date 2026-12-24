@@ -53,7 +53,7 @@ export async function deleteSession(id: string) {
   check(await supabase.from('sessions').delete().eq('id', id))
 }
 /** `last` : le dernier trade saisi, pour retrouver où l'on en était. */
-export interface SessionCount { n: number; tp: number; sl: number; be: number; last?: Pick<Trade, 'trade_date' | 'contract' | 'created_at'> }
+export interface SessionCount { n: number; obs?: number; tp: number; sl: number; be: number; last?: Pick<Trade, 'trade_date' | 'contract' | 'created_at'> }
 export async function countTradesBySession(): Promise<Record<string, SessionCount>> {
   // Toutes les colonnes : nommer « contract » échouerait tant qu'elle n'existe pas en base.
   const rows = await fetchAll<Trade>((a, z) => supabase.from('trades').select('*').order('id').range(a, z))
@@ -61,6 +61,7 @@ export async function countTradesBySession(): Promise<Record<string, SessionCoun
   for (const r of rows) {
     const c = counts[r.session_id] ??= { n: 0, tp: 0, sl: 0, be: 0 }
     c.n++
+    if (r.observed) c.obs = (c.obs ?? 0) + 1
     if (!c.last || r.created_at > c.last.created_at) c.last = { trade_date: r.trade_date, contract: r.contract, created_at: r.created_at }
     if (r.outcome === 'TP') c.tp++
     else if (r.outcome === 'SL') c.sl++

@@ -16,7 +16,7 @@ function RowMeasure({ c, journal, s }: { c: SessionCount | null; journal: boolea
   if (!c) return <div className="row-measure"><p><span className="num">…</span> trades</p></div>
   return (
     <div className="row-measure">
-      <p><span className="num">{c.n}</span> trade{c.n > 1 ? 's' : ''}</p>
+      <p><span className="num">{c.n - (c.obs ?? 0)}</span> trade{c.n - (c.obs ?? 0) > 1 ? 's' : ''}{c.obs ? <span className="muted"> · {c.obs} observé{c.obs > 1 ? 's' : ''}</span> : null}</p>
       {c.n > 0 && <>
         <OutcomeBar win={c.tp} loss={c.sl} be={c.be} />
         <p className="small"><OutcomeCounts win={c.tp} loss={c.sl} be={c.be} labels={journal ? [c.tp > 1 ? 'gains' : 'gain', c.sl > 1 ? 'pertes' : 'perte', 'BE'] : ['TP', 'SL', 'BE']} /></p>

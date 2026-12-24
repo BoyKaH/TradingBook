@@ -43,17 +43,17 @@ export function buildCsv(mode: Mode, sessions: Session[], trades: Trade[], field
   const withContract = !journal && exported.some(x => x.t.contract)
 
   const head = [
-    'Session', 'N°', 'Date', 'Jour', 'Heure', 'Sens',
+    'Session', 'N°', 'Date', 'Jour', 'Heure', 'Sens', 'Conforme',
     ...(journal
-      ? ['Résultat (R)']
+      ? ['Résultat (R)', 'Observé, pas pris', 'Pourquoi pas pris', 'Résultat théorique']
       : ['Issue', 'R obtenu', 'R target', 'Issue sans BE', 'R sans BE', 'R max', "Fin d'observation", ...(withContract ? ['Contrat'] : [])]),
     ...cols.map(c => c.head),
     'Captures', 'Commentaire',
   ]
   const rows = exported.map(({ s, t, n }) => [
-    text(s.name), String(n), t.trade_date, jour(t.trade_date), hm(t.trade_time), t.direction,
+    text(s.name), String(n), t.trade_date, jour(t.trade_date), hm(t.trade_time), t.direction, t.conforme == null ? '' : t.conforme ? 'Oui' : 'Non',
     ...(journal
-      ? [num(rObtenu(t))]
+      ? [num(rObtenu(t)), t.observed ? 'Oui' : 'Non', text(t.observed_reason), t.observed_outcome ?? '']
       : [t.outcome, num(rObtenu(t)), num(t.r_target), t.outcome_no_be ?? '', num(rSansBe(t)), num(t.r_max), hm(t.end_time), ...(withContract ? [text(t.contract)] : [])]),
     ...cols.map(({ f }) => {
       const v = t.custom?.[f.id]

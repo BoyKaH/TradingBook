@@ -53,6 +53,13 @@ export interface Trade {
   comment: string | null
   /** Backtest : contrat travaillé (ex. MNQZ2026). Absent tant que la colonne n'a pas été ajoutée en base. */
   contract?: string | null
+  /** Verdict posé avant de connaître le résultat : conforme à mes conditions ? Figé une fois enregistré. */
+  conforme?: boolean | null
+  /** Journal : observé, pas pris. Jamais compté dans les stats. */
+  observed?: boolean | null
+  observed_reason?: string | null
+  /** Ce que ça aurait donné, à titre indicatif. */
+  observed_outcome?: 'TP' | 'SL' | 'BE' | null
   custom: Record<string, CustomValue>
   created_at: string
 }

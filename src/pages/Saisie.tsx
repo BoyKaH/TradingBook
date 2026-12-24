@@ -14,6 +14,7 @@ import { Roll } from '../components/Roll'
 import { flySlip, type Slip } from '../lib/landing'
 import { explain } from '../lib/errors'
 import { missingOf } from '../lib/incomplete'
+import { onlyObserved, taken } from '../lib/observed'
 import { useMode } from '../lib/mode'
 import { scrollBehavior } from '../lib/motion'
 
@@ -30,6 +31,7 @@ export function SaisiePage() {
   const [dropping, setDropping] = useState<string | null>(null)   // modification laissée en plan : abandon demandé une fois
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [onlyTodo, setOnlyTodo] = useState(false)
+  const [seenOnly, setSeenOnly] = useState(false)   // journal : n'afficher que les observés
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
@@ -111,6 +113,8 @@ export function SaisiePage() {
   const obsNo = editIndex >= 0 ? editIndex + 1 : trades.length + 1
   const todo = journal ? trades.filter(t => missingOf(t, visibleFields).length > 0).length : 0
   const todoOnly = onlyTodo && todo > 0
+  const observedCount = onlyObserved(trades).length
+  const observedOnly = journal && seenOnly && observedCount > 0 && !todoOnly
   const pending = trades.filter(t => t.id !== editing?.id && hasEditDraft(t))
   // « Où j'en étais » : le dernier trade saisi, quelle que soit sa date.
   const here = trades.filter(t => t.session_id === session.id)
@@ -138,7 +142,7 @@ export function SaisiePage() {
     const r = rObtenu(saved)
     say(`${Obs} n° ${n} ${id ? 'modifié' + e : 'enregistré' + e}${r === null ? '' : ' · ' + rf(r)}`)
     flash(saved.id)
-    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
+    if (from) setLanding({ id: saved.id, from, slip: { no: n, direction: saved.direction, outcome: saved.outcome, label: journal ? (saved.observed ? 'Observé' : r === null ? 'À noter' : r > 0 ? 'Gain' : r < 0 ? 'Perte' : 'BE') : undefined, r: r === null ? null : rf(r), tone: tone(r) } })
   }
 
   function say(msg: string) {
@@ -258,8 +262,9 @@ export function SaisiePage() {
         <div className="sec-head">
           <h2 id="obs-table-title" className="sec-title" tabIndex={-1}>{todoOnly ? `${todo} trade${todo > 1 ? 's' : ''} à compléter` : `${Obs}s de la session`}</h2>
           {todoOnly && <button type="button" className="quiet" onClick={() => setOnlyTodo(false)}>Tout revoir</button>}
+          {journal && !todoOnly && observedCount > 0 && <button type="button" className="quiet" aria-pressed={observedOnly} onClick={() => setSeenOnly(!seenOnly)}>{observedOnly ? 'Tout revoir' : `Observés seulement (${observedCount})`}</button>}
         </div>
-        <TradesTable key={session.id} noun={obs} onlyTodo={todoOnly} onComplete={startEdit} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
+        <TradesTable key={session.id} noun={obs} onlyTodo={todoOnly} onlyObserved={observedOnly} onComplete={startEdit} trades={trades} fields={visibleFields} editingId={editing?.id ?? null} flashId={flashId}
           onEdit={t => startEdit(t, null)} onDelete={remove} />
       </section>
 
@@ -278,7 +283,7 @@ export function SaisiePage() {
 
 // Les chiffres de la session, chacun avec le n sur lequel il repose.
 function SessionMeasures({ trades, loaded }: { trades: Trade[]; loaded: boolean }) {
-  const s = useMemo(() => computeStats(trades, 'be'), [trades])
+  const s = useMemo(() => computeStats(taken(trades), 'be'), [trades])
   const unresolved = s.total - s.counted
   const wl = s.wins + s.losses
   if (!loaded) return <dl className="measures" aria-busy="true"><div><dt>Trades résolus</dt><dd>…</dd></div></dl>

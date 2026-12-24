@@ -10,6 +10,7 @@ import { useSessions } from './activeSession'
 import type { RMode } from './stats'
 import { getMode, modeKey } from './mode'
 import type { Field, Trade } from './types'
+import { onlyObserved, taken } from './observed'
 
 // Filtres partagés entre Dashboard et Analyse (mémorisés dans le navigateur).
 const KEY = 'backtestapp.dashboard'
@@ -68,9 +69,12 @@ export function useTradeFilters() {
     return trades.filter(t => (!from || t.trade_date >= from) && (!to || t.trade_date <= to))
   }, [trades, f])
 
-  const filtered = useMemo(() => applyCriteria(inPeriod, f.criteria, dims), [inPeriod, f.criteria, dims])
+  // Les observations non prises sont mises à part ici : Dashboard et Analyse ne voient que les vrais trades.
+  const real = useMemo(() => taken(inPeriod), [inPeriod])
+  const filtered = useMemo(() => applyCriteria(real, f.criteria, dims), [real, f.criteria, dims])
+  const observed = useMemo(() => applyCriteria(onlyObserved(inPeriod), f.criteria, dims), [inPeriod, f.criteria, dims])
 
-  return { f, setF, sessionIds, trades: filtered, totalInPeriod: inPeriod.length, periodTrades: inPeriod, dims, fields, loading: loading || !sessionsLoaded, error }
+  return { f, setF, sessionIds, trades: filtered, observed, totalInPeriod: real.length, periodTrades: real, dims, fields, loading: loading || !sessionsLoaded, error }
 }
 
 // Critères : OU entre les valeurs d'un même critère, ET entre critères.

@@ -12,6 +12,7 @@ import { hasCaptures } from '../lib/incomplete'
 import { editKey, readDraft, writeDraft } from '../lib/drafts'
 import { reloadLists, useListsStatus } from '../lib/lists'
 import { dateFr, rf } from '../lib/format'
+import { OBSERVED_REASONS } from '../lib/observed'
 
 interface Draft {
   trade_date: string
@@ -26,6 +27,10 @@ interface Draft {
   comment: string
   contract: string      // backtest : contrat travaillé
   result: string        // journal : résultat en R
+  conforme: boolean | null
+  observed: boolean
+  observed_reason: string | null
+  observed_outcome: 'TP' | 'SL' | 'BE' | null
   custom: Record<string, CustomValue>
 }
 
@@ -38,7 +43,7 @@ const SHOWN_BLANKS = 4
 function emptyDraft(journal: boolean, keep?: Partial<Draft>): Draft {
   return {
     trade_date: keep?.trade_date ?? (journal ? today() : ''), trade_time: '', direction: null, tv_links: '',
-    r_target: keep?.r_target ?? '', outcome: null, outcome_no_be: null, r_max: '', end_time: '', comment: '', contract: keep?.contract ?? '', result: '', custom: {},
+    r_target: keep?.r_target ?? '', outcome: null, outcome_no_be: null, r_max: '', end_time: '', comment: '', contract: keep?.contract ?? '', result: '', conforme: null, observed: false, observed_reason: null, observed_outcome: null, custom: {},
   }
 }
 
@@ -46,12 +51,12 @@ function fromTrade(t: Trade): Draft {
   return {
     trade_date: t.trade_date, trade_time: t.trade_time?.slice(0, 5) ?? '', direction: t.direction, tv_links: t.tv_links ?? '',
     r_target: t.r_target === null ? '' : String(t.r_target), result: String(rObtenu(t) ?? ''), outcome: t.outcome, outcome_no_be: t.outcome_no_be, r_max: t.r_max === null ? '' : String(t.r_max),
-    end_time: t.end_time?.slice(0, 5) ?? '', comment: t.comment ?? '', contract: t.contract ?? '', custom: { ...t.custom },
+    end_time: t.end_time?.slice(0, 5) ?? '', comment: t.comment ?? '', contract: t.contract ?? '', conforme: t.conforme ?? null, observed: Boolean(t.observed), observed_reason: t.observed_reason ?? null, observed_outcome: t.observed_outcome ?? null, custom: { ...t.custom },
   }
 }
 
 function isDirty(d: Draft) {
-  return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim() || d.result?.trim()
+  return Boolean(d.direction || d.trade_time || d.tv_links.trim() || d.outcome || d.r_max.trim() || d.end_time || d.comment.trim() || d.result?.trim() || d.conforme != null || d.observed
     || Object.values(d.custom).some(v => !isEmpty(v)))
 }
 
@@ -161,14 +166,22 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
   const rTarget = Number(d.r_target.replace(',', '.'))
   const preview = d.outcome && rTarget > 0 ? { outcome: d.outcome, r_target: rTarget, outcome_no_be: d.outcome_no_be } : null
-  const result = parseR(d.result ?? '')
+  // Observé, pas pris : journal seulement, et jamais sur un trade dont le résultat est déjà enregistré.
+  const observed = journal && Boolean(d.observed)
+  const canObserve = journal && !(editing && rObtenu(editing) !== null)
+  const result = observed ? null : parseR(d.result ?? '')
   // Journal : ce qui sera signalé « à compléter » si on enregistre maintenant.
-  const later: Missing[] = !journal ? [] : [
+  const later: Missing[] = !journal || observed ? [] : [
     ...(result === null ? [{ key: 'result', label: 'Résultat' }] : []),
     ...(!hasCaptures(d.tv_links) ? [{ key: 'tv_links', label: 'Captures' }] : []),
     ...fields.filter(f => f.required && isEmpty(d.custom[f.id])).map(f => ({ key: f.id, label: f.label })),
   ]
   const rMax = parseR(d.r_max)
+  // Le verdict se pose avant le résultat : déjà enregistré, ou résultat saisi, il ne bouge plus.
+  const verdictSaved = editing?.conforme != null
+  const verdict = verdictSaved ? editing!.conforme! : d.conforme ?? null
+  const resultKnown = journal ? Boolean(d.result?.trim()) : d.outcome !== null && d.outcome !== 'Non résolu'
+  const verdictLocked = verdictSaved || resultKnown
   // Ce qui empêche d'enregistrer, recalculé à chaque frappe.
   const blocking: Missing[] = [
     ...(!d.trade_date ? [{ key: 'trade_date', label: 'Date' }] : []),
@@ -247,6 +260,13 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           ? { result_r: result, r_target: null, outcome: result === null ? 'Non résolu' as const : result > 0 ? 'TP' as const : result < 0 ? 'SL' as const : 'BE' as const, outcome_no_be: null, r_max: null, end_time: null }
           : { r_target: rTarget, outcome: d.outcome!, outcome_no_be: d.outcome === 'BE' ? d.outcome_no_be : null, r_max: rMax, end_time: d.outcome === 'Non résolu' ? d.end_time || null : null }),
         comment: d.comment.trim() || null,
+        // Envoyé seulement s'il est posé : sans la colonne en base, le reste s'enregistre.
+        ...(verdict !== null && !observed ? { conforme: verdict } : {}),
+        ...(observed || editing?.observed ? {
+          observed,
+          observed_reason: observed ? d.observed_reason ?? null : null,
+          observed_outcome: observed ? d.observed_outcome ?? null : null,
+        } : {}),
         // Envoyé seulement s'il y a quelque chose à écrire (ou à effacer) : sans la colonne en base, le reste s'enregistre.
         ...(!journal && (contract || editing?.contract) ? { contract: contract || null } : {}),
         custom,
@@ -310,7 +330,7 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           <Fragment key={f.id + ':' + round}>
             {/* Une grille ouvre sa rangée : à côté d'un Oui / Non, elle laisserait un grand vide sous lui. */}
             {i > 0 && isMatrix(f) && !isMatrix(fields[i - 1]) && <span className="criteria-break" aria-hidden="true" />}
-            <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])} todo={journal && f.required}
+            <Group fieldKey={f.id} label={f.label + (f.required && !journal ? ' *' : '')} invalid={invalid.has(f.id)} blank={isEmpty(d.custom[f.id])} todo={journal && !observed && f.required}
               wide={isMatrix(f)} weight={Math.max(2, f.options.length)}>
               {labelId => <ValueInput field={f} labelId={labelId} direction={d.direction} value={d.custom[f.id]} onChange={v => setCustom(f.id, v)} />}
             </Group>
@@ -340,6 +360,39 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
       {editing ? 'Modification reprise · notée' : 'Brouillon restauré · noté'} à {heure(restoredAt)}
       <button type="button" className="link" onClick={clearDraft}>{editing ? 'Revenir à la version enregistrée' : 'Effacer le brouillon'}</button>
     </p>
+  )
+
+  const observedFld = !canObserve ? null : (
+    <div className="fld" data-field="observed">
+      <label className="observed-check">
+        <input type="checkbox" checked={observed} disabled={!observed && Boolean(d.result?.trim())} onChange={e => set('observed', e.target.checked)} />
+        Observé, pas pris
+      </label>
+    </div>
+  )
+  const observedBlock = <>
+    <div className="fld" data-field="observed_reason">
+      <span>Pourquoi pas pris</span>
+      <Chips key={'reason' + round} options={OBSERVED_REASONS} value={d.observed_reason ?? null} onChange={v => set('observed_reason', v as string | null)} />
+    </div>
+    <div className="fld" data-field="observed_outcome">
+      <span>Ce que ça a donné (facultatif)</span>
+      <Chips key={'theory' + round} options={['TP', 'SL', 'BE']} value={d.observed_outcome ?? null} onChange={v => set('observed_outcome', v as Draft['observed_outcome'])} />
+      <p className="muted small">Théorique : jamais compté dans tes stats.</p>
+    </div>
+  </>
+
+  const verdictFld = (
+    <div className="fld" data-field="conforme">
+      <span id="conforme-label">Conforme à mes conditions ?</span>
+      {verdictLocked
+        ? <p className="verdict-locked"><b>{verdict === null ? 'Non jugé' : verdict ? 'Conforme' : 'Hors conditions'}</b>
+            <span className="muted small"> · {verdictSaved ? 'verrouillé' : 'le résultat est déjà saisi'}</span></p>
+        : <Chips key={'conforme' + round} options={['Conforme', 'Hors conditions']}
+            value={verdict === null ? null : verdict ? 'Conforme' : 'Hors conditions'}
+            onChange={v => set('conforme', v === null ? null : v === 'Conforme')} />}
+      {!verdictLocked && <p className="muted small">À juger avant le résultat : une fois enregistré, c'est verrouillé.</p>}
+    </div>
   )
 
   const resultBlock = journal ? (
@@ -441,7 +494,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
           {draftNote}
           <div className="two">{dateFld}{timeFld}</div>
           {directionFld}
-          {resultBlock}
+          {observedFld}
+          {observed ? observedBlock : <>{verdictFld}{resultBlock}</>}
           {linksFld}
           {commentFld}
           {foot}
@@ -463,7 +517,8 @@ export function TradeForm({ fields, sessionId, sessionName, lastTrade, editing, 
 
         <aside className="resultat" aria-labelledby="res-title">
           <h2 id="res-title" className="sec-title">Résultat</h2>
-          {resultBlock}
+          {observedFld}
+          {observed ? observedBlock : <>{verdictFld}{resultBlock}</>}
           {commentFld}
           {foot}
         </aside>
