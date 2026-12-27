@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PageHead } from '../components/PageHead'
+import { parseAmount, parseDecimal as num } from '../lib/format'
 import { positionSize } from '../lib/position'
 
 // Calculateur autonome : rien n'est envoyé en base. Capital, risque et frais restent dans ce navigateur.
@@ -13,7 +14,6 @@ function readSaved(): Saved {
   catch { return { capital: '', risk: '1', fee: '' } }
 }
 
-const num = (s: string) => (s.trim() ? Number(s.replace(/\s/g, '').replace(',', '.')) : NaN)
 const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 const dec = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 
@@ -29,7 +29,7 @@ export function PeaPage() {
 
   const keep = (k: keyof Saved, v: string) => setSaved(p => ({ ...p, [k]: v }))
   const p = positionSize({
-    capital: num(saved.capital), riskPct: num(saved.risk), entry: num(entry), stop: num(stop),
+    capital: parseAmount(saved.capital), riskPct: num(saved.risk), entry: num(entry), stop: num(stop),
     fee: saved.fee.trim() ? num(saved.fee) : 0, target: target.trim() ? num(target) : undefined,
   })
   const stopTooHigh = num(entry) > 0 && num(stop) >= num(entry)

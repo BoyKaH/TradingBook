@@ -954,5 +954,6 @@ p { text-wrap: pretty; }
 .account form { display: flex; flex-direction: column; gap: 8px; }
 .account input { width: 100%; min-width: 0; }
 .account-risk { display: block; font-family: var(--num); font-size: 40px; line-height: 1.2; font-weight: 600; }
+.account-left { display: flex; flex-direction: column; gap: 6px; }
 .account-gauge { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .account-gauge span { display: block; height: 100%; background: var(--series); }

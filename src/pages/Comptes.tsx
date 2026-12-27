@@ -1,23 +1,26 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createAccount, deleteAccount, listAccounts, updateAccount } from '../lib/api'
 import { explain } from '../lib/errors'
-import { nf } from '../lib/format'
+import { nf, parseAmount, parseDecimal } from '../lib/format'
 import { daysSince, isStale, pctFromR, propRisk, rFromPct } from '../lib/prop'
 import type { PropAccount, PropAccountInput } from '../lib/types'
 import { useConfirm } from '../components/Confirm'
 import { PageHead } from '../components/PageHead'
 
 const LOSSES = ['5', '10', '15', '20']
-const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$]/g, '').replace(',', '.')) : NaN)
 const usd = (n: number) => nf(n) + ' $'
-const text = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','))
+const text = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(Math.round(n * 100) / 100).replace('.', ','))
+
+// Une faute de frappe gonfle le risque, mais c'est possible en gain avec un drawdown fixe : on prévient sans bloquer.
+const overMax = (max: number) => `Plus que le drawdown max (${usd(max)}) : normal seulement si tu es en gain avec un drawdown fixe. Sinon, vérifie le chiffre.`
 
 export function ComptesPage() {
   const [accounts, setAccounts] = useState<PropAccount[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)   // id du compte, ou « new »
 
-  useEffect(() => { listAccounts().then(setAccounts).catch(e => setError(explain('charger les comptes', e))) }, [])
+  const load = () => listAccounts().then(setAccounts).catch(e => setError(explain('charger les comptes', e)))
+  useEffect(() => { load() }, [])
 
   /** Renvoie false si l'écriture échoue : ce qui est tapé reste alors à l'écran. */
   async function run(action: string, fn: () => Promise<unknown>): Promise<boolean> {
@@ -42,7 +45,7 @@ export function ComptesPage() {
       <PageHead title="Risk Propfirm" note="Risque par trade = drawdown restant ÷ nombre de R de perte que tu tolères.">
         {accounts && editing !== 'new' && <button type="button" className="primary" onClick={() => setEditing('new')}>Ajouter un compte</button>}
       </PageHead>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert">{error}{!accounts && <> <button type="button" className="link" onClick={() => { setError(null); load() }}>Réessayer</button></>}</p>}
       {editing === 'new' && <AccountForm onSave={add} onDone={() => setEditing(null)} />}
       {!accounts && !error && <p className="muted" role="status">Chargement des comptes…</p>}
       {accounts?.length === 0 && editing !== 'new' && <p className="muted">Aucun compte pour l'instant : ajoute le premier avec ses règles.</p>}
@@ -63,16 +66,17 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [confirm, dialog] = useConfirm()
-  const value = num(left)
-  const r = num(losses)
+  const value = parseAmount(left)
+  const r = parseDecimal(losses)
   const leftOk = value >= 0 && value < Infinity
   const lossesOk = r >= 1 && r < Infinity
   const valid = leftOk && lossesOk
   const sameR = r === rFromPct(a.risk_pct)
   const riskPct = sameR ? a.risk_pct : pctFromR(r)
   const dirty = valid && (value !== a.drawdown_left || !sameR)
-  const risk = propRisk(a)
-  const stale = isStale(a.drawdown_updated_at)
+  // Le montant suit ce qui est tapé : jamais un ancien risque à côté d'un nouveau drawdown.
+  const risk = valid ? propRisk({ ...a, drawdown_left: value, risk_pct: riskPct }) : null
+  const stale = !dirty && isStale(a.drawdown_updated_at)
   const days = daysSince(a.drawdown_updated_at)
 
   // Enregistrer le même chiffre est utile : ça confirme qu'il est toujours à jour.
@@ -93,13 +97,19 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
       </div>
 
       <div>
-        <span className="muted">Risque par trade</span>
-        <b className="account-risk">{usd(risk.amount)}</b>
+        <span className="muted">Risque par trade{dirty && ' · à enregistrer'}</span>
+        <b className="account-risk">{risk ? usd(risk.amount) : '—'}</b>
         <span className="muted small">
-          {a.drawdown_left === 0 ? 'Plus de drawdown : ne prends pas de trade sur ce compte.'
+          {!risk ? 'Corrige les champs ci-dessous pour voir le risque.'
+            : value === 0 ? 'Plus de drawdown : ne prends pas de trade sur ce compte.'
             : risk.amount === 0 ? 'Le drawdown restant est trop faible pour risquer 1 $.'
-              : <>{risk.capped ? 'Limité à ta perte journalière max' : `Tu tolères ${nf(rFromPct(a.risk_pct))} R de perte`}</>}
+              : <>{risk.capped ? 'Limité à ta perte journalière max' : `Tu tolères ${nf(r)} R de perte`}</>}
         </span>
+      </div>
+
+      <div className="account-left">
+        <div className="account-gauge" aria-hidden="true"><span style={{ width: (leftOk ? Math.min(100, value / a.max_drawdown * 100) : 0) + '%' }} /></div>
+        <span className="muted small">{leftOk ? usd(value) : '—'} sur {usd(a.max_drawdown)} de drawdown{a.daily_loss !== null && <> · perte journalière max {usd(a.daily_loss)}</>}</span>
       </div>
 
       {stale && <p className="warn">Drawdown noté il y a {days} jour{days > 1 ? 's' : ''} : vérifie-le avant de trader. S'il a baissé, ce risque est trop élevé.</p>}
@@ -113,11 +123,10 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
             <input inputMode="decimal" autoComplete="off" value={losses} aria-invalid={!lossesOk || undefined} onChange={e => { setLosses(e.target.value); setStatus('') }} />
           </label>
         </div>
-        <button disabled={!valid || busy}>Mettre à jour</button>
-        <div className="account-gauge" aria-hidden="true"><span style={{ width: Math.min(100, a.drawdown_left / a.max_drawdown * 100) + '%' }} /></div>
-        <p className="muted small">{usd(a.drawdown_left)} sur {usd(a.max_drawdown)}{a.daily_loss !== null && <> · perte journalière max {usd(a.daily_loss)}</>}</p>
-        <p className="small" role="status">{!lossesOk ? 'La perte tolérée doit être de 1 R au minimum.'
-          : dirty ? `Pas encore enregistré : donnera ${usd(propRisk({ ...a, drawdown_left: value, risk_pct: riskPct }).amount)} par trade.` : status}</p>
+        <button className={dirty ? 'primary' : undefined} disabled={!valid || busy}>Mettre à jour</button>
+        <p className="small" role="status">{!leftOk ? 'Le drawdown restant doit être un nombre, 0 au minimum.'
+          : !lossesOk ? 'La perte tolérée doit être de 1 R au minimum.' : status}</p>
+        {leftOk && value > a.max_drawdown && <p className="warn">{overMax(a.max_drawdown)}</p>}
       </form>
 
       <div className="actions">
@@ -141,9 +150,9 @@ function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSav
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    const size = num(f.size), max = num(f.max), losses = num(f.losses)
-    const left = f.left.trim() ? num(f.left) : max   // compte neuf : tout le drawdown est disponible
-    const daily = f.daily.trim() ? num(f.daily) : null
+    const size = parseAmount(f.size), max = parseAmount(f.max), losses = parseDecimal(f.losses)
+    const left = f.left.trim() ? parseAmount(f.left) : max   // compte neuf : tout le drawdown est disponible
+    const daily = f.daily.trim() ? parseAmount(f.daily) : null
     const positive = (n: number) => n > 0 && n < Infinity
     const problem = !f.name.trim() ? 'Donne un nom au compte.'
       : !positive(size) ? 'Indique la taille du compte, ex. 50000.'
@@ -176,6 +185,7 @@ function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSav
         {field('Drawdown restant ($)', 'left', 'vide = le max')}
         {field('Perte par jour max ($)', 'daily', 'facultatif')}
       </div>
+      {parseAmount(f.left) > parseAmount(f.max) && <p className="warn">{overMax(parseAmount(f.max))}</p>}
       <div className="fld">
         {field('Perte tolérée avant de vider le drawdown (R)', 'losses', 'ex. 10')}
         <div className="chips">

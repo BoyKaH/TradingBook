@@ -301,6 +301,8 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 
 - **Espace Outils:** décidé le 2026-12-27. Troisième segment à côté de Backtest / Journal ; icône seule au téléphone. Risk Propfirm et PEA n'apparaissent que là, jamais parmi les onglets d'un carnet. Coque graphite (`--ink` #33363d en clair, #22252b en sombre), pas de sélecteur de session. Revenir à un carnet rouvre la page où on l'avait laissé.
 
+- **Carte de compte (Risk Propfirm):** le risque en grand suit ce qui est tapé, avec « à enregistrer » tant que ce n'est pas enregistré, et « — » si un champ est invalide. La jauge de drawdown est juste sous le risque. Un drawdown restant au-dessus du max prévient sans bloquer. Les messages s'écrivent sous le bouton : le champ ne bouge pas pendant la frappe.
+
 ### Longues listes et suppression
 Les trades s'affichent par tranches de 50, les plus récents d'abord (« Afficher 50 de plus », « Tout afficher »). Une suppression est immédiate ; « Annuler la suppression » flotte au bas de l'écran pendant 10 s. Après une modification, la liste revient sur le trade concerné.
 
