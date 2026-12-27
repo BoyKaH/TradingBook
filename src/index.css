@@ -939,21 +939,40 @@ p { text-wrap: pretty; }
 .pea-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .pea-form, .pea-out { display: flex; flex-direction: column; gap: 14px; }
 .pea-form input { width: 100%; }
+.pea-form p { margin: 0; }
+.pea-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pea-form, .pea-out { font-size: 13px; }
+.pea-how { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.pea-bar { display: none; }
 .pea-out p { margin: 0; font-size: 13px; }
 .pea-shares { font-family: var(--num); font-size: 56px; line-height: 1; font-weight: 600; }
 .pea-out dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
 .pea-out dt, .pea-out dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--rule-soft); }
 .pea-out dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (max-width: 720px) { .pea-grid { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .pea-grid { grid-template-columns: 1fr; }
+  /* En haut et non en bas : le clavier du téléphone couvrirait une barre basse. */
+  .pea-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap;
+    margin: 0 -14px; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
+  .pea-bar b { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+}
 
 /* Comptes propfirm : risque par trade selon le drawdown restant */
 .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
-.account { display: flex; flex-direction: column; gap: 14px; }
+.account { display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.account-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.account-head > div { min-width: 0; overflow-wrap: anywhere; }
 .account p, .account h2 { margin: 0; }
+.account-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.account-save { display: flex; gap: 6px; }
+.account-save > :first-child { flex: 1; }
+.account .actions .danger { margin-left: auto; }   /* loin d'Enregistrer */
 .account h2 { font-size: 15px; }
 .account form { display: flex; flex-direction: column; gap: 8px; }
 .account input { width: 100%; min-width: 0; }
 .account-risk { display: block; font-family: var(--num); font-size: 40px; line-height: 1.2; font-weight: 600; }
+/* Pas de montant à risquer : des mots, donc pas la police des chiffres ; même hauteur, le champ ne bouge pas. */
+.account-risk.stop { font-family: inherit; font-size: 28px; line-height: 48px; }
 .account-left { display: flex; flex-direction: column; gap: 6px; }
 .account-gauge { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .account-gauge span { display: block; height: 100%; background: var(--series); }
