@@ -688,10 +688,10 @@ html { background-image: var(--grain); }
   :root[data-notebook=journal]:not([data-theme=light]) { --bg: #0f1816; --surface: #14211d; --surface-2: #1b2b26; --hover: #192823; --rule: #293d36; --field-line: #5c776c; --rule-soft: #20312c; --rule-strong: #456a5d; --muted: #98ada5; --faint: #869c94; --series: #c3d6ce; --ink: #142d27; --ink-2: #1f4038; --on-ink-muted: #a9c4bb; }
 }
 /* Outils : ni l'un ni l'autre carnet, la coque passe au graphite. */
-:root[data-notebook=outils] { --ink: #33363d; --ink-2: #484c55; --on-ink: #f2f3f5; --on-ink-muted: #c3c7cf; }
-:root[data-notebook=outils][data-theme=dark] { --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
+:root[data-notebook=outils] { --bg: #f4f5f6; --surface: #ffffff; --surface-2: #eceef0; --hover: #eef0f2; --rule: #d5d8dc; --field-line: #848991; --rule-soft: #e6e8eb; --rule-strong: #33363d; --muted: #595e68; --faint: #636871; --series: #33363d; --ink: #33363d; --ink-2: #484c55; --on-ink: #f2f3f5; --on-ink-muted: #c3c7cf; }
+:root[data-notebook=outils][data-theme=dark] { --bg: #16181c; --surface: #1c1f24; --surface-2: #25282e; --hover: #23262c; --rule: #343840; --field-line: #737984; --rule-soft: #2a2d33; --rule-strong: #565b66; --muted: #a3a8b2; --faint: #9298a2; --series: #cbcfd6; --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
 @media (prefers-color-scheme: dark) {
-  :root[data-notebook=outils]:not([data-theme=light]) { --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
+  :root[data-notebook=outils]:not([data-theme=light]) { --bg: #16181c; --surface: #1c1f24; --surface-2: #25282e; --hover: #23262c; --rule: #343840; --field-line: #737984; --rule-soft: #2a2d33; --rule-strong: #565b66; --muted: #a3a8b2; --faint: #9298a2; --series: #cbcfd6; --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
 }
 .page-book { font-weight: 600; color: var(--text); }
 /* ── Téléphone ──────────────────────────────────────────────────── */
