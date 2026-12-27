@@ -171,6 +171,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 
 .topbar {
   display: flex; align-items: center; gap: 16px; padding: 8px 24px;
+  min-height: 52px;   /* même hauteur avec ou sans le sélecteur de session */
   background: var(--ink); color: var(--on-ink); position: sticky; top: 0; z-index: 10; flex-wrap: wrap;
   color-scheme: dark;
 }
@@ -182,6 +183,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 .topbar .mode-seg button { padding: 3px 10px; background: none; color: var(--on-ink-muted); border-color: transparent; font-weight: 600; }
 .topbar .mode-seg button:hover:not(:disabled) { color: var(--on-ink); border-color: transparent; }
 .topbar .mode-seg button.on, .topbar .mode-seg button.on:hover { background: var(--on-ink); color: var(--ink); border-color: transparent; }
+.topbar .tools-btn svg { display: none; width: 18px; height: 18px; }
 .topbar nav { display: flex; gap: 2px; flex-wrap: wrap; position: relative; }
 .topbar nav a { position: relative; z-index: 1; color: var(--on-ink-muted); text-decoration: none; padding: 6px 12px; border-radius: 4px; transition: color .15s ease-out; }
 /* Fond de l'onglet actif qui glisse d'un onglet à l'autre (Layout.tsx) */
@@ -562,6 +564,7 @@ button.icon svg { display: block; width: 14px; height: 14px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 40px; flex-wrap: wrap; padding: 0 0 16px; border-bottom: 2px solid var(--rule-strong); }
 .page-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: .01em; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .page-fig { font-family: var(--num); font-size: 40px; line-height: 1; font-weight: 600; color: var(--text); letter-spacing: -.02em; }
+.page-title.tool { font-size: 20px; color: var(--text); letter-spacing: 0; }
 .page-note { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .row-measure { margin: 0; min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 13px; color: var(--muted); }
 .row-measure p { margin: 0; }
@@ -684,6 +687,12 @@ html { background-image: var(--grain); }
 @media (prefers-color-scheme: dark) {
   :root[data-notebook=journal]:not([data-theme=light]) { --bg: #0f1816; --surface: #14211d; --surface-2: #1b2b26; --hover: #192823; --rule: #293d36; --field-line: #5c776c; --rule-soft: #20312c; --rule-strong: #456a5d; --muted: #98ada5; --faint: #869c94; --series: #c3d6ce; --ink: #142d27; --ink-2: #1f4038; --on-ink-muted: #a9c4bb; }
 }
+/* Outils : ni l'un ni l'autre carnet, la coque passe au graphite. */
+:root[data-notebook=outils] { --ink: #33363d; --ink-2: #484c55; --on-ink: #f2f3f5; --on-ink-muted: #c3c7cf; }
+:root[data-notebook=outils][data-theme=dark] { --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
+@media (prefers-color-scheme: dark) {
+  :root[data-notebook=outils]:not([data-theme=light]) { --ink: #22252b; --ink-2: #343840; --on-ink: #f2f3f5; --on-ink-muted: #b3b8c2; }
+}
 .page-book { font-weight: 600; color: var(--text); }
 /* ── Téléphone ──────────────────────────────────────────────────── */
 /* Pensé pour le journal, noté au doigt : onglets sous le pouce, cibles de 44px,
@@ -700,16 +709,17 @@ html { background-image: var(--grain); }
   .topbar-right { flex: 1; min-width: 0; margin-left: 0; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
   .session-picker { flex: 1; min-width: 0; }
   .topbar select { width: 100%; max-width: none; min-height: 44px; font-size: 16px; }
-  .topbar .mode-seg button { min-height: 40px; }
+  .topbar .mode-seg button { min-height: 40px; padding: 3px 7px; }
+  /* Outils : l'icône seule, pour laisser sa place à la session. */
+  .topbar .tools-btn { min-width: 40px; }
+  .topbar .tools-btn svg { display: block; margin: auto; }
+  .topbar .tools-btn span { display: none; }
   .topbar .settings-btn { width: 44px; height: 44px; padding: 13px; }
 
   /* Pages : en bas, sous le pouce. */
   .topbar nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex-wrap: nowrap; gap: 4px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--ink); box-shadow: 0 -1px 0 var(--rule); }
   .topbar nav a { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; min-height: 44px; padding: 0 2px; font-size: 13px; }
-  /* Sept onglets (Backtest avec Analyse et PEA) : plus serrés pour tenir sur un écran étroit. */
-  .topbar nav:has(a:nth-of-type(7)) { gap: 0; padding-left: 2px; padding-right: 2px; }
-  .topbar nav:has(a:nth-of-type(7)) a { font-size: 11.5px; }
   .nav-puck { display: none; }
   .topbar nav.has-puck a.active { background: var(--ink-2); font-weight: 600; }
 
@@ -944,5 +954,6 @@ p { text-wrap: pretty; }
 .account form { display: flex; flex-direction: column; gap: 8px; }
 .account input { width: 100%; min-width: 0; }
 .account-risk { display: block; font-family: var(--num); font-size: 40px; line-height: 1.2; font-weight: 600; }
+.account-left { display: flex; flex-direction: column; gap: 6px; }
 .account-gauge { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .account-gauge span { display: block; height: 100%; background: var(--series); }

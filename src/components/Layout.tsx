@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSessions } from '../lib/activeSession'
-import { MODE_LABEL, setMode, useMode, type Mode } from '../lib/mode'
-import { GearIcon } from './Icons'
+import { mark, MODE_LABEL, setMode, useMode, type Mode } from '../lib/mode'
+import { GearIcon, ToolIcon } from './Icons'
 
 type Theme = 'auto' | 'light' | 'dark'
 const THEME_KEY = 'backtest:theme'
@@ -27,7 +27,13 @@ function applyTheme(t: Theme) {
   } catch { /* stockage indisponible : le thème reste pour cette visite */ }
 }
 
-// Onglet PEA : affiché sauf si on l'a masqué dans les réglages de ce navigateur.
+// Outils : ni backtest ni journal. Ils ont leur propre espace, à côté des deux carnets.
+const TOOLS: Record<string, string> = { '/comptes': 'Risk Propfirm', '/pea': 'PEA' }
+// Dernière page ouverte dans les carnets et dans les outils, pour y revenir (le temps de la visite).
+let lastPage = '/saisie'
+let lastTool = '/comptes'
+
+// Outil PEA : affiché sauf si on l'a masqué dans les réglages de ce navigateur.
 const PEA_KEY = 'tradingbook:pea-tab'
 function readPea(): boolean {
   try { return localStorage.getItem(PEA_KEY) !== 'off' } catch { return true }
@@ -96,7 +102,7 @@ function SettingsMenu({ theme, onTheme, pea, onPea }: { theme: Theme; onTheme: (
 
   return (
     <div className="settings" ref={box}>
-      <button ref={btn} type="button" className="settings-btn" aria-label="Réglages : thème, onglet PEA et déconnexion" title="Réglages" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={btn} type="button" className="settings-btn" aria-label="Réglages : thème, outil PEA et déconnexion" title="Réglages" aria-expanded={open} onClick={() => setOpen(!open)}>
         <GearIcon />
       </button>
       {open && (
@@ -107,7 +113,7 @@ function SettingsMenu({ theme, onTheme, pea, onPea }: { theme: Theme; onTheme: (
               <button key={t} type="button" className={theme === t ? 'on' : ''} aria-pressed={theme === t} onClick={() => onTheme(t)}>{THEME_LABEL[t]}</button>
             ))}
           </div>
-          <span className="settings-label" id="pea-label">Onglet PEA</span>
+          <span className="settings-label" id="pea-label">Outil PEA</span>
           <div className="seg theme-seg" role="group" aria-labelledby="pea-label">
             {([true, false] as const).map(v => (
               <button key={String(v)} type="button" className={pea === v ? 'on' : ''} aria-pressed={pea === v} onClick={() => onPea(v)}>{v ? 'Affiché' : 'Masqué'}</button>
@@ -138,8 +144,14 @@ export function Layout() {
   const [theme, setTheme] = useState<Theme>(readTheme)
   const themeRef = useRef(theme)
   const { navRef, box, live } = useNavPuck()
-  // Une nouvelle page commence en haut.
   const { pathname } = useLocation()
+  const tool = TOOLS[pathname]
+  useLayoutEffect(() => {
+    if (tool) lastTool = pathname
+    else lastPage = pathname
+    mark(mode, tool)
+  }, [mode, tool, pathname])
+  // Une nouvelle page commence en haut.
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   const [pea, setPea] = useState(readPea)
@@ -150,7 +162,14 @@ export function Layout() {
       if (show) localStorage.removeItem(PEA_KEY)
       else localStorage.setItem(PEA_KEY, 'off')
     } catch { /* stockage indisponible : le choix vaut pour cette visite */ }
-    if (!show && pathname === '/pea') navigate('/saisie')
+    if (!show && lastTool === '/pea') lastTool = '/comptes'
+    if (!show && pathname === '/pea') navigate('/comptes')
+  }
+
+  // Depuis un outil, un carnet se rouvre sur la page où on l'avait laissé.
+  function openNotebook(m: Mode) {
+    if (tool) navigate(lastPage)
+    setMode(m)
   }
 
   // La barre d'état du téléphone prend la couleur de la coque (carnet et thème).
@@ -161,7 +180,7 @@ export function Layout() {
     paint()
     dark.addEventListener('change', paint)
     return () => dark.removeEventListener('change', paint)
-  }, [mode, theme])
+  }, [mode, theme, tool])
 
   function chooseTheme(next: Theme) {
     if (next === themeRef.current) return
@@ -179,35 +198,41 @@ export function Layout() {
       <header className="topbar" ref={bar}>
         <div className="brand-wrap">
           <span className="brand">TradingBook</span>
-          <div className="seg mode-seg" role="group" aria-label="Carnet">
+          <div className="seg mode-seg" role="group" aria-label="Carnet ou outils">
             {(Object.keys(MODE_LABEL) as Mode[]).map(m => (
-              <button key={m} type="button" className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>{MODE_LABEL[m]}</button>
+              <button key={m} type="button" className={!tool && mode === m ? 'on' : ''} aria-pressed={!tool && mode === m} onClick={() => openNotebook(m)}>{MODE_LABEL[m]}</button>
             ))}
+            <button type="button" className={'tools-btn' + (tool ? ' on' : '')} aria-pressed={!!tool} aria-label="Outils" title="Outils : Risk Propfirm et PEA" onClick={() => { if (!tool) navigate(lastTool) }}>
+              <ToolIcon /><span>Outils</span>
+            </button>
           </div>
         </div>
-        <nav aria-label="Navigation principale" ref={navRef} className={box ? 'has-puck' : undefined}>
+        <nav key={tool ? 'outils' : 'carnet'} aria-label={tool ? 'Outils' : 'Navigation principale'} ref={navRef} className={box ? 'has-puck' : undefined}>
           {box && <span className={'nav-puck' + (live && box.anim ? ' live' : '')} aria-hidden="true"
             style={{ width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }} />}
-          <NavLink to="/saisie">Saisie</NavLink>
-          <NavLink to="/dashboard">Dashboard</NavLink>
-          {mode === 'backtest' && <NavLink to="/analyse">Analyse</NavLink>}
-          <NavLink to="/sessions">Sessions</NavLink>
-          <NavLink to="/colonnes">Colonnes</NavLink>
-          <NavLink to="/comptes">Risk Propfirm</NavLink>
-          {pea && <NavLink to="/pea">PEA</NavLink>}
+          {tool ? <>
+            <NavLink to="/comptes">{TOOLS['/comptes']}</NavLink>
+            {pea && <NavLink to="/pea">{TOOLS['/pea']}</NavLink>}
+          </> : <>
+            <NavLink to="/saisie">Saisie</NavLink>
+            <NavLink to="/dashboard">Dashboard</NavLink>
+            {mode === 'backtest' && <NavLink to="/analyse">Analyse</NavLink>}
+            <NavLink to="/sessions">Sessions</NavLink>
+            <NavLink to="/colonnes">Colonnes</NavLink>
+          </>}
         </nav>
         <div className="topbar-right">
-          <label className="session-picker">
+          {!tool && <label className="session-picker">
             <span className="muted">Session active</span>
             <select value={activeId ?? ''} title={open.find(s => s.id === activeId)?.name} onChange={e => setActiveId(e.target.value || null)}>
               {open.length === 0 && <option value="">{error ? 'Sessions indisponibles' : loaded ? 'Aucune session' : '…'}</option>}
               {open.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-          </label>
+          </label>}
           <SettingsMenu theme={theme} onTheme={chooseTheme} pea={pea} onPea={choosePea} />
         </div>
       </header>
-      {error && <p className="error shell-error" role="alert">{error} <button type="button" className="link" onClick={() => { reload().catch(() => { /* le message reste affiché */ }) }}>Réessayer</button></p>}
+      {error && !tool && <p className="error shell-error" role="alert">{error} <button type="button" className="link" onClick={() => { reload().catch(() => { /* le message reste affiché */ }) }}>Réessayer</button></p>}
       <main><Suspense fallback={<div className="page" aria-busy="true" />}><Outlet /></Suspense></main>
     </div>
   )

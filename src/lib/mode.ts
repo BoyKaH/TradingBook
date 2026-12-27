@@ -19,10 +19,11 @@ function read(): Mode {
 let current: Mode = read()
 
 // Le carnet se voit partout : la coque change de teinte (CSS) et l'onglet du navigateur le nomme.
-function mark(m: Mode) {
+// Les outils n'appartiennent à aucun carnet : la page les nomme et la coque devient neutre.
+export function mark(m: Mode, tool?: string) {
   if (typeof document === 'undefined') return
-  document.documentElement.dataset.notebook = m
-  document.title = `TradingBook · ${MODE_LABEL[m]}`
+  document.documentElement.dataset.notebook = tool ? 'outils' : m
+  document.title = `TradingBook · ${tool ?? MODE_LABEL[m]}`
 }
 mark(current)
 const subs = new Set<() => void>()
