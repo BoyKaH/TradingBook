@@ -1,0 +1,179 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { createAccount, deleteAccount, listAccounts, updateAccount } from '../lib/api'
+import { explain } from '../lib/errors'
+import { nf } from '../lib/format'
+import { daysSince, isStale, propRisk } from '../lib/prop'
+import type { PropAccount, PropAccountInput } from '../lib/types'
+import { useConfirm } from '../components/Confirm'
+import { PageHead } from '../components/PageHead'
+
+const RISKS = ['5', '10', '15']
+const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$]/g, '').replace(',', '.')) : NaN)
+const usd = (n: number) => nf(n) + ' $'
+const text = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','))
+
+export function ComptesPage() {
+  const [accounts, setAccounts] = useState<PropAccount[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)   // id du compte, ou « new »
+
+  useEffect(() => { listAccounts().then(setAccounts).catch(e => setError(explain('charger les comptes', e))) }, [])
+
+  /** Renvoie false si l'écriture échoue : ce qui est tapé reste alors à l'écran. */
+  async function run(action: string, fn: () => Promise<unknown>): Promise<boolean> {
+    setError(null)
+    try { await fn(); return true } catch (e) { setError(explain(action, e)); return false }
+  }
+  const patch = (id: string, p: Partial<PropAccountInput>) => run('enregistrer ce compte', async () => {
+    const saved = await updateAccount(id, p)
+    setAccounts(list => list?.map(a => (a.id === id ? saved : a)) ?? null)
+  })
+  const add = (input: PropAccountInput) => run('créer ce compte', async () => {
+    const made = await createAccount(input)
+    setAccounts(list => [...(list ?? []), made])
+  })
+  const remove = (id: string) => run('supprimer ce compte', async () => {
+    await deleteAccount(id)
+    setAccounts(list => list?.filter(a => a.id !== id) ?? null)
+  })
+
+  return (
+    <div className="page">
+      <PageHead title="Comptes" figure={accounts ? accounts.length : '…'} note="Le risque par trade se calcule sur le drawdown restant, pas sur la taille du compte.">
+        {accounts && editing !== 'new' && <button type="button" className="primary" onClick={() => setEditing('new')}>Ajouter un compte</button>}
+      </PageHead>
+      {error && <p className="error" role="alert">{error}</p>}
+      {editing === 'new' && <AccountForm onSave={add} onDone={() => setEditing(null)} />}
+      {accounts?.length === 0 && editing !== 'new' && <p className="muted">Aucun compte pour l'instant : ajoute le premier avec ses règles.</p>}
+      <div className="accounts">
+        {accounts?.map(a => editing === a.id
+          ? <AccountForm key={a.id} account={a} onSave={p => patch(a.id, p)} onDone={() => setEditing(null)} />
+          : <AccountCard key={a.id} account={a} onUpdate={p => patch(a.id, p)} onEdit={() => setEditing(a.id)} onDelete={() => remove(a.id)} />)}
+      </div>
+    </div>
+  )
+}
+
+function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
+  account: PropAccount; onUpdate: (p: Partial<PropAccountInput>) => Promise<boolean>; onEdit: () => void; onDelete: () => void
+}) {
+  const [left, setLeft] = useState(text(a.drawdown_left))
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const [confirm, dialog] = useConfirm()
+  const value = num(left)
+  const valid = value >= 0 && value < Infinity
+  const risk = propRisk(a)
+  const stale = isStale(a.drawdown_updated_at)
+  const days = daysSince(a.drawdown_updated_at)
+
+  // Enregistrer le même chiffre est utile : ça confirme qu'il est toujours à jour.
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!valid || busy) return
+    setBusy(true)
+    setStatus('')
+    if (await onUpdate({ drawdown_left: value, drawdown_updated_at: new Date().toISOString() })) setStatus('Drawdown enregistré.')
+    setBusy(false)
+  }
+
+  return (
+    <section className="card account" aria-label={a.name}>
+      <div>
+        <h2 className="item-title">{a.name}</h2>
+        <span className="muted small">Compte de {usd(a.size)}</span>
+      </div>
+
+      <div>
+        <span className="muted">Risque par trade</span>
+        <b className="account-risk">{usd(risk.amount)}</b>
+        <span className="muted small">
+          {a.drawdown_left === 0 ? 'Plus de drawdown : ne prends pas de trade sur ce compte.'
+            : risk.amount === 0 ? 'Le drawdown restant est trop faible pour risquer 1 $.'
+              : <>{risk.capped ? 'Limité à ta perte journalière max' : `${nf(a.risk_pct)} % du drawdown restant`} · {risk.losses} perte{risk.losses > 1 ? 's' : ''} possible{risk.losses > 1 ? 's' : ''} à ce montant</>}
+        </span>
+      </div>
+
+      {stale && <p className="warn">Drawdown noté il y a {days} jour{days > 1 ? 's' : ''} : vérifie-le avant de trader. S'il a baissé, ce risque est trop élevé.</p>}
+
+      <form onSubmit={save}>
+        <label>Drawdown restant ($)
+          <span className="account-left">
+            <input inputMode="decimal" autoComplete="off" value={left} aria-invalid={!valid || undefined} onChange={e => { setLeft(e.target.value); setStatus('') }} />
+            <button disabled={!valid || busy}>Mettre à jour</button>
+          </span>
+        </label>
+        <div className="account-gauge" aria-hidden="true"><span style={{ width: Math.min(100, a.drawdown_left / a.max_drawdown * 100) + '%' }} /></div>
+        <p className="muted small">{usd(a.drawdown_left)} sur {usd(a.max_drawdown)}{a.daily_loss !== null && <> · perte journalière max {usd(a.daily_loss)}</>}</p>
+        <p className="small" role="status">{status}</p>
+      </form>
+
+      <div className="actions">
+        <button type="button" onClick={onEdit}>Modifier</button>
+        <button type="button" className="danger" onClick={() => confirm(`Supprimer « ${a.name} » ? Ses règles et son drawdown seront effacés.`, 'Supprimer', onDelete)}>Supprimer</button>
+      </div>
+      {dialog}
+    </section>
+  )
+}
+
+function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSave: (a: PropAccountInput) => Promise<boolean>; onDone: () => void }) {
+  const [f, setF] = useState({
+    name: account?.name ?? '', size: text(account?.size), max: text(account?.max_drawdown),
+    left: text(account?.drawdown_left), daily: text(account?.daily_loss), risk: text(account?.risk_pct ?? 10),
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof typeof f, v: string) => setF(p => ({ ...p, [k]: v }))
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    const size = num(f.size), max = num(f.max), risk = num(f.risk)
+    const left = f.left.trim() ? num(f.left) : max   // compte neuf : tout le drawdown est disponible
+    const daily = f.daily.trim() ? num(f.daily) : null
+    const positive = (n: number) => n > 0 && n < Infinity
+    const problem = !f.name.trim() ? 'Donne un nom au compte.'
+      : !positive(size) ? 'Indique la taille du compte, ex. 50000.'
+        : !positive(max) ? 'Indique le drawdown max, ex. 2000.'
+          : !(left >= 0 && left < Infinity) ? 'Le drawdown restant doit être un nombre, 0 au minimum.'
+            : daily !== null && !positive(daily) ? 'La perte journalière doit être un nombre positif, ou rester vide.'
+              : !(risk > 0 && risk <= 100) ? 'Le risque doit être compris entre 0 et 100 %.' : null
+    setError(problem)
+    if (problem) return
+    setBusy(true)
+    // Changer une règle ne rajeunit pas un drawdown qui n'a pas été revu.
+    const updatedAt = account && left === account.drawdown_left ? account.drawdown_updated_at : new Date().toISOString()
+    const ok = await onSave({ name: f.name.trim(), size, max_drawdown: max, drawdown_left: left, daily_loss: daily, risk_pct: risk, drawdown_updated_at: updatedAt })
+    setBusy(false)
+    if (ok) onDone()
+  }
+
+  const field = (label: string, k: keyof typeof f, placeholder: string) => (
+    <label>{label}<input inputMode="decimal" autoComplete="off" value={f[k]} placeholder={placeholder} onChange={e => set(k, e.target.value)} /></label>
+  )
+  return (
+    <form className="card account" onSubmit={submit} aria-label={account ? `Modifier ${account.name}` : 'Nouveau compte'}>
+      <label>Nom du compte<input autoFocus autoComplete="off" value={f.name} placeholder="ex. 50K éval n°1" onChange={e => set('name', e.target.value)} /></label>
+      <div className="two">
+        {field('Taille ($)', 'size', 'ex. 50000')}
+        {field('Drawdown max ($)', 'max', 'ex. 2000')}
+      </div>
+      <div className="two">
+        {field('Drawdown restant ($)', 'left', 'vide = le max')}
+        {field('Perte par jour max ($)', 'daily', 'facultatif')}
+      </div>
+      <div className="fld">
+        {field('Risque par trade (% du drawdown restant)', 'risk', 'ex. 10')}
+        <div className="chips">
+          {RISKS.map(r => <button key={r} type="button" className={'chip' + (f.risk === r ? ' on' : '')} aria-pressed={f.risk === r} onClick={() => set('risk', r)}>{r} %</button>)}
+        </div>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="actions">
+        <button className="primary" disabled={busy}>{account ? 'Enregistrer' : 'Créer le compte'}</button>
+        <button type="button" onClick={onDone}>Annuler</button>
+      </div>
+    </form>
+  )
+}

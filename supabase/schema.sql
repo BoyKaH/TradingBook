@@ -66,14 +66,30 @@ create table if not exists public.trades (
   created_at    timestamptz not null default now()
 );
 
+-- Comptes propfirm : règles du compte et drawdown restant, noté à la main
+create table if not exists public.prop_accounts (
+  id                  uuid primary key default gen_random_uuid(),
+  user_id             uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name                text not null,
+  size                numeric not null check (size > 0),
+  max_drawdown        numeric not null check (max_drawdown > 0),
+  drawdown_left       numeric not null check (drawdown_left >= 0),
+  daily_loss          numeric check (daily_loss > 0),          -- facultatif
+  risk_pct            numeric not null default 10 check (risk_pct > 0 and risk_pct <= 100), -- % du drawdown restant
+  drawdown_updated_at timestamptz not null default now(),
+  created_at          timestamptz not null default now()
+);
+
 create index if not exists trades_session_idx on public.trades (session_id, trade_date, trade_time);
 create index if not exists trades_user_idx on public.trades (user_id);
 create index if not exists fields_user_idx on public.fields (user_id, mode, position);
 create index if not exists sessions_user_idx on public.sessions (user_id, mode);
+create index if not exists prop_accounts_user_idx on public.prop_accounts (user_id);
 
 alter table public.sessions enable row level security;
 alter table public.fields   enable row level security;
 alter table public.trades   enable row level security;
+alter table public.prop_accounts enable row level security;
 
 drop policy if exists "own sessions" on public.sessions;
 create policy "own sessions" on public.sessions
@@ -81,6 +97,10 @@ create policy "own sessions" on public.sessions
 
 drop policy if exists "own fields" on public.fields;
 create policy "own fields" on public.fields
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "own prop accounts" on public.prop_accounts;
+create policy "own prop accounts" on public.prop_accounts
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Un trade ne peut être rangé que dans une session de son propriétaire.
@@ -94,8 +114,8 @@ create policy "own trades" on public.trades
   );
 
 -- Accès de l'API pour les utilisateurs connectés uniquement (RLS filtre ensuite par user_id)
-revoke all on public.sessions, public.fields, public.trades from anon;
-grant select, insert, update, delete on public.sessions, public.fields, public.trades to authenticated;
+revoke all on public.sessions, public.fields, public.trades, public.prop_accounts from anon;
+grant select, insert, update, delete on public.sessions, public.fields, public.trades, public.prop_accounts to authenticated;
 
 -- L'API relit le schéma pour voir les tables tout de suite.
 notify pgrst, 'reload schema';

@@ -707,6 +707,9 @@ html { background-image: var(--grain); }
   .topbar nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex-wrap: nowrap; gap: 4px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--ink); box-shadow: 0 -1px 0 var(--rule); }
   .topbar nav a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 2px; font-size: 13px; }
+  /* Sept onglets (Backtest avec Analyse et PEA) : plus serrés pour tenir sur un écran étroit. */
+  .topbar nav:has(a:nth-of-type(7)) { gap: 0; padding-left: 2px; padding-right: 2px; }
+  .topbar nav:has(a:nth-of-type(7)) a { font-size: 11.5px; }
   .nav-puck { display: none; }
   .topbar nav.has-puck a.active { background: var(--ink-2); font-weight: 600; }
 
@@ -932,3 +935,16 @@ p { text-wrap: pretty; }
 .pea-out dt, .pea-out dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--rule-soft); }
 .pea-out dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .pea-grid { grid-template-columns: 1fr; } }
+
+/* Comptes propfirm : risque par trade selon le drawdown restant */
+.accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.account { display: flex; flex-direction: column; gap: 14px; }
+.account p, .account h2 { margin: 0; }
+.account h2 { font-size: 15px; }
+.account form { display: flex; flex-direction: column; gap: 8px; }
+.account input { width: 100%; min-width: 0; }
+.account-risk { display: block; font-family: var(--num); font-size: 40px; line-height: 1.2; font-weight: 600; }
+.account-left { display: flex; gap: 8px; }
+.account-left button { flex: none; }
+.account-gauge { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.account-gauge span { display: block; height: 100%; background: var(--series); }

@@ -63,3 +63,17 @@ export interface Trade {
   custom: Record<string, CustomValue>
   created_at: string
 }
+
+/** Compte propfirm : ses règles, et le drawdown restant noté à la main. */
+export interface PropAccount {
+  id: string
+  name: string
+  size: number
+  max_drawdown: number
+  drawdown_left: number
+  daily_loss: number | null
+  risk_pct: number                // % du drawdown restant risqué par trade
+  drawdown_updated_at: string
+  created_at: string
+}
+export type PropAccountInput = Omit<PropAccount, 'id' | 'created_at'>

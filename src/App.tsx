@@ -15,13 +15,14 @@ const pages = {
   analyse: () => import('./pages/Analyse'),
   sessions: () => import('./pages/Sessions'),
   fields: () => import('./pages/Fields'),
+  comptes: () => import('./pages/Comptes'),
   pea: () => import('./pages/Pea'),
 }
 const DashboardPage = lazy(() => pages.dashboard().then(m => ({ default: m.DashboardPage })))
 const AnalysePage = lazy(() => pages.analyse().then(m => ({ default: m.AnalysePage })))
 const SessionsPage = lazy(() => pages.sessions().then(m => ({ default: m.SessionsPage })))
 const FieldsPage = lazy(() => pages.fields().then(m => ({ default: m.FieldsPage })))
-
+const ComptesPage = lazy(() => pages.comptes().then(m => ({ default: m.ComptesPage })))
 const PeaPage = lazy(() => pages.pea().then(m => ({ default: m.PeaPage })))
 
 function prefetchPages() {
@@ -60,6 +61,7 @@ export default function App() {
             {mode === 'backtest' && <Route path="/analyse" element={<AnalysePage />} />}
             <Route path="/sessions" element={<SessionsPage />} />
             <Route path="/colonnes" element={<FieldsPage />} />
+            <Route path="/comptes" element={<ComptesPage />} />
             <Route path="/pea" element={<PeaPage />} />
             <Route path="*" element={<Navigate to="/saisie" replace />} />
           </Route>

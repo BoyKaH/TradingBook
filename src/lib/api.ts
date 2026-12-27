@@ -1,7 +1,7 @@
 import { rewriteDrafts } from './drafts'
 import { TAG_SEP } from './grid'
 import { supabase } from './supabase'
-import type { CustomValue, Field, Session, Trade } from './types'
+import type { CustomValue, Field, PropAccount, PropAccountInput, Session, Trade } from './types'
 import { ICT_TEMPLATE } from './template'
 import { getMode, onModeChange } from './mode'
 
@@ -179,4 +179,18 @@ export async function rewriteTrades(fn: (custom: Custom) => Custom | null): Prom
 export async function listAllCustom(): Promise<Custom[]> {
   const rows = await fetchAll<Pick<Trade, 'id' | 'custom'>>((a, z) => supabase.from('trades').select('id, custom').order('id').range(a, z))
   return rows.map(r => r.custom ?? {})
+}
+
+// Comptes propfirm : communs aux deux carnets.
+export async function listAccounts(): Promise<PropAccount[]> {
+  return check(await supabase.from('prop_accounts').select('*').order('created_at'))
+}
+export async function createAccount(a: PropAccountInput): Promise<PropAccount> {
+  return check(await supabase.from('prop_accounts').insert(a).select().single())
+}
+export async function updateAccount(id: string, patch: Partial<PropAccountInput>): Promise<PropAccount> {
+  return check(await supabase.from('prop_accounts').update(patch).eq('id', id).select().single())
+}
+export async function deleteAccount(id: string) {
+  check(await supabase.from('prop_accounts').delete().eq('id', id))
 }

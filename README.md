@@ -34,6 +34,8 @@ Deux carnets dans la même app : **Backtest** pour étudier un setup sur l'histo
 
 ![Saisie et tableau du journal](docs/screenshots/saisie-journal.png)
 
+**Comptes** : tes comptes propfirm avec leurs règles ; tu notes le drawdown restant, l'app donne le risque par trade en $.
+
 **Export CSV** : une ligne par trade, toutes sessions choisies, à ouvrir dans Excel ou à donner à une IA.
 
 ![Export CSV des sessions](docs/screenshots/export.png)
