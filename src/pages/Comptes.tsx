@@ -39,11 +39,12 @@ export function ComptesPage() {
 
   return (
     <div className="page">
-      <PageHead title="Risk Propfirm" figure={accounts ? accounts.length : '…'} note="Risque par trade = drawdown restant ÷ nombre de R de perte que tu tolères.">
+      <PageHead title="Risk Propfirm" note="Risque par trade = drawdown restant ÷ nombre de R de perte que tu tolères.">
         {accounts && editing !== 'new' && <button type="button" className="primary" onClick={() => setEditing('new')}>Ajouter un compte</button>}
       </PageHead>
       {error && <p className="error" role="alert">{error}</p>}
       {editing === 'new' && <AccountForm onSave={add} onDone={() => setEditing(null)} />}
+      {!accounts && !error && <p className="muted" role="status">Chargement des comptes…</p>}
       {accounts?.length === 0 && editing !== 'new' && <p className="muted">Aucun compte pour l'instant : ajoute le premier avec ses règles.</p>}
       <div className="accounts">
         {accounts?.map(a => editing === a.id

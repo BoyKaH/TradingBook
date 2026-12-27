@@ -299,6 +299,8 @@ Angles presque droits, deux rayons seulement : 4px pour tout ce qui est surface 
 
 - **Carnet Journal:** la coque passe en vert foncé (`--ink` #153a2c en clair, #142d27 en sombre), pour distinguer d'un coup d'œil le Journal du Backtest ; le vert doit rester sur toute la barre (confirmé le 2026-12-07). En sombre il est à la même profondeur que le bleu nuit. Le fond, les panneaux, les filets et le graphite sont eux aussi légèrement teintés de vert (demandé le 2026-12-07). Cobalt et couleurs de résultat gardent leur valeur et leur sens. Le carnet est aussi écrit dans le titre des pages (« · Journal ») et dans l'onglet du navigateur.
 
+- **Espace Outils:** décidé le 2026-12-27. Troisième segment à côté de Backtest / Journal ; icône seule au téléphone. Risk Propfirm et PEA n'apparaissent que là, jamais parmi les onglets d'un carnet. Coque graphite (`--ink` #33363d en clair, #22252b en sombre), pas de sélecteur de session. Revenir à un carnet rouvre la page où on l'avait laissé.
+
 ### Longues listes et suppression
 Les trades s'affichent par tranches de 50, les plus récents d'abord (« Afficher 50 de plus », « Tout afficher »). Une suppression est immédiate ; « Annuler la suppression » flotte au bas de l'écran pendant 10 s. Après une modification, la liste revient sur le trade concerné.
 
@@ -332,7 +334,7 @@ Un seul bloc pleine largeur sous les graphiques, en trois colonnes de lignes de 
 Quatre vues : Par critère (avec, en tête, les classements « Ce qui marche le mieux / le moins » tous critères confondus, 5 valeurs chacun), R max & BE, Simulation, Comparer les sessions. Les explications de méthode vivent dans les boutons ℹ des blocs ; ne restent en clair que les avertissements qui changent la lecture (lignes grisées d'échantillon trop petit, nombre de trades avec un R max). Rangée d'onglets sans fond posée sur un filet de 1px ; onglet actif en texte encre 600 souligné d'un trait cobalt de 2px (angles 0). Les contrôles segmentés (TP fixe / % du R target) suivent la pastille : sélection en lavis cobalt.
 
 ### En-tête de page
-Toutes les pages reprennent le geste de la Saisie : le mot en retrait (15px 600 graphite), puis le chiffre qui compte en Plex Mono display (40px, 32px sous 900px), une note de 14px graphite, et le filet d'encre de 2px. Dashboard et Analyse : « n = N » trades résolus de la sélection ; Sessions : nombre de sessions ; Colonnes : nombre de colonnes. Pendant le chargement, le chiffre est « … ». Composant `PageHead`.
+Toutes les pages reprennent le geste de la Saisie : le mot en retrait (15px 600 graphite), puis le chiffre qui compte en Plex Mono display (40px, 32px sous 900px), une note de 14px graphite, et le filet d'encre de 2px. Dashboard et Analyse : « n = N » trades résolus de la sélection ; Sessions : nombre de sessions ; Colonnes : nombre de colonnes. Pendant le chargement, le chiffre est « … ». Un outil (Risk Propfirm, PEA) n'a ni chiffre ni « · Journal » : son nom seul, en 20px 600 encre. Composant `PageHead`.
 
 ### Mesures de ligne
 Dans les listes, le chiffre propre à chaque ligne se lit en Plex Mono : nombre de trades d'une session (20px 600, aligné à droite avant les actions, suivi de sa répartition TP / SL / BE), rang d'une colonne dans le formulaire (13px graphite pâle, à gauche du nom). Le rang est une information, pas une décoration : c'est l'ordre du formulaire de saisie.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageHead } from '../components/PageHead'
 import { positionSize } from '../lib/position'
 
 // Calculateur autonome : rien n'est envoyé en base. Capital, risque et frais restent dans ce navigateur.
@@ -33,6 +34,8 @@ export function PeaPage() {
   })
   const stopTooHigh = num(entry) > 0 && num(stop) >= num(entry)
 
+  const targetTooLow = num(entry) > 0 && num(target) <= num(entry)
+
   const field = (label: string, value: string, onChange: (v: string) => void, placeholder: string) => (
     <label>{label}
       <input inputMode="decimal" value={value} placeholder={placeholder} autoComplete="off" onChange={e => onChange(e.target.value)} />
@@ -41,12 +44,7 @@ export function PeaPage() {
 
   return (
     <div className="page pea">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">PEA <span className="page-fig">Taille de position</span></h1>
-          <p className="page-note">Combien d'actions acheter pour ne perdre que ce que tu as décidé si le stop est touché.</p>
-        </div>
-      </header>
+      <PageHead title="Taille de position PEA" note="Combien d'actions acheter pour ne perdre que ce que tu as décidé si le stop est touché." />
 
       <div className="pea-grid">
         <section className="card pea-form" aria-label="Ton achat">
@@ -66,13 +64,15 @@ export function PeaPage() {
             {field('Frais par ordre (€)', saved.fee, v => keep('fee', v), '0')}
           </div>
           {stopTooHigh && <p className="error" role="alert">Le stop doit être sous le prix d'entrée.</p>}
+          {targetTooLow && <p className="error" role="alert">L'objectif doit être au-dessus du prix d'entrée.</p>}
         </section>
 
         <section className="card pea-out" aria-live="polite" aria-label="Résultat">
           <span className="muted">Actions à acheter, au maximum</span>
           <b className="pea-shares">{p ? p.shares.toLocaleString('fr-FR') : '—'}</b>
-          {p && p.shares === 0 && <p className="warn">Le risque autorisé ({eur(p.budget)}) ne couvre même pas une action avec ce stop.</p>}
-          {p?.capped && <p className="warn">Limité par ton capital : ton stop est si proche que le risque autorisé permettrait d'acheter plus.</p>}
+          {p && p.shares === 0 && !p.capped && <p className="warn">Le risque autorisé ({eur(p.budget)}) ne couvre même pas une action avec ce stop.</p>}
+          {p?.capped && p.shares === 0 && <p className="warn">Ton capital ne suffit pas pour acheter une action à ce prix.</p>}
+          {p?.capped && p.shares > 0 && <p className="warn">Limité par ton capital : ton stop est si proche que le risque autorisé permettrait d'acheter plus.</p>}
           <dl>
             <dt>Montant de la position</dt><dd>{p ? eur(p.amount) : '—'}</dd>
             <dt>Part du capital</dt><dd>{p ? dec(p.weight) + ' %' : '—'}</dd>

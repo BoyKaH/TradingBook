@@ -34,7 +34,10 @@ Deux carnets dans la même app : **Backtest** pour étudier un setup sur l'histo
 
 ![Saisie et tableau du journal](docs/screenshots/saisie-journal.png)
 
-**Risk Propfirm** : tes comptes propfirm avec leurs règles ; tu notes le drawdown restant et combien de R de perte tu tolères, l'app donne le risque par trade en $.
+**Outils**, à part des deux carnets (bouton **Outils** à côté de Backtest / Journal) :
+
+- **Risk Propfirm** : tes comptes propfirm avec leurs règles ; tu notes le drawdown restant et combien de R de perte tu tolères, l'app donne le risque par trade en $.
+- **PEA** : le nombre d'actions à acheter selon ton capital, ton risque et ton stop. Peut se masquer dans les réglages.
 
 **Export CSV** : une ligne par trade, toutes sessions choisies, à ouvrir dans Excel ou à donner à une IA.
 
