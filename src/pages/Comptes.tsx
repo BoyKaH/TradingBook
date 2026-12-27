@@ -2,12 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createAccount, deleteAccount, listAccounts, updateAccount } from '../lib/api'
 import { explain } from '../lib/errors'
 import { nf } from '../lib/format'
-import { daysSince, isStale, propRisk } from '../lib/prop'
+import { daysSince, isStale, pctFromR, propRisk, rFromPct } from '../lib/prop'
 import type { PropAccount, PropAccountInput } from '../lib/types'
 import { useConfirm } from '../components/Confirm'
 import { PageHead } from '../components/PageHead'
 
-const RISKS = ['5', '10', '15']
+const LOSSES = ['5', '10', '15', '20']
 const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$]/g, '').replace(',', '.')) : NaN)
 const usd = (n: number) => nf(n) + ' $'
 const text = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','))
@@ -39,7 +39,7 @@ export function ComptesPage() {
 
   return (
     <div className="page">
-      <PageHead title="Comptes" figure={accounts ? accounts.length : '…'} note="Le risque par trade se calcule sur le drawdown restant, pas sur la taille du compte.">
+      <PageHead title="Risk Propfirm" figure={accounts ? accounts.length : '…'} note="Risque par trade = drawdown restant ÷ nombre de R de perte que tu tolères.">
         {accounts && editing !== 'new' && <button type="button" className="primary" onClick={() => setEditing('new')}>Ajouter un compte</button>}
       </PageHead>
       {error && <p className="error" role="alert">{error}</p>}
@@ -58,11 +58,18 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
   account: PropAccount; onUpdate: (p: Partial<PropAccountInput>) => Promise<boolean>; onEdit: () => void; onDelete: () => void
 }) {
   const [left, setLeft] = useState(text(a.drawdown_left))
+  const [losses, setLosses] = useState(text(rFromPct(a.risk_pct)))
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [confirm, dialog] = useConfirm()
   const value = num(left)
-  const valid = value >= 0 && value < Infinity
+  const r = num(losses)
+  const leftOk = value >= 0 && value < Infinity
+  const lossesOk = r >= 1 && r < Infinity
+  const valid = leftOk && lossesOk
+  const sameR = r === rFromPct(a.risk_pct)
+  const riskPct = sameR ? a.risk_pct : pctFromR(r)
+  const dirty = valid && (value !== a.drawdown_left || !sameR)
   const risk = propRisk(a)
   const stale = isStale(a.drawdown_updated_at)
   const days = daysSince(a.drawdown_updated_at)
@@ -73,7 +80,7 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
     if (!valid || busy) return
     setBusy(true)
     setStatus('')
-    if (await onUpdate({ drawdown_left: value, drawdown_updated_at: new Date().toISOString() })) setStatus('Drawdown enregistré.')
+    if (await onUpdate({ drawdown_left: value, risk_pct: riskPct, drawdown_updated_at: new Date().toISOString() })) setStatus('Enregistré.')
     setBusy(false)
   }
 
@@ -90,22 +97,26 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
         <span className="muted small">
           {a.drawdown_left === 0 ? 'Plus de drawdown : ne prends pas de trade sur ce compte.'
             : risk.amount === 0 ? 'Le drawdown restant est trop faible pour risquer 1 $.'
-              : <>{risk.capped ? 'Limité à ta perte journalière max' : `${nf(a.risk_pct)} % du drawdown restant`} · {risk.losses} perte{risk.losses > 1 ? 's' : ''} possible{risk.losses > 1 ? 's' : ''} à ce montant</>}
+              : <>{risk.capped ? 'Limité à ta perte journalière max' : `Tu tolères ${nf(rFromPct(a.risk_pct))} R de perte`}</>}
         </span>
       </div>
 
       {stale && <p className="warn">Drawdown noté il y a {days} jour{days > 1 ? 's' : ''} : vérifie-le avant de trader. S'il a baissé, ce risque est trop élevé.</p>}
 
       <form onSubmit={save}>
-        <label>Drawdown restant ($)
-          <span className="account-left">
-            <input inputMode="decimal" autoComplete="off" value={left} aria-invalid={!valid || undefined} onChange={e => { setLeft(e.target.value); setStatus('') }} />
-            <button disabled={!valid || busy}>Mettre à jour</button>
-          </span>
-        </label>
+        <div className="two">
+          <label>Drawdown restant ($)
+            <input inputMode="decimal" autoComplete="off" value={left} aria-invalid={!leftOk || undefined} onChange={e => { setLeft(e.target.value); setStatus('') }} />
+          </label>
+          <label>Perte tolérée (R)
+            <input inputMode="decimal" autoComplete="off" value={losses} aria-invalid={!lossesOk || undefined} onChange={e => { setLosses(e.target.value); setStatus('') }} />
+          </label>
+        </div>
+        <button disabled={!valid || busy}>Mettre à jour</button>
         <div className="account-gauge" aria-hidden="true"><span style={{ width: Math.min(100, a.drawdown_left / a.max_drawdown * 100) + '%' }} /></div>
         <p className="muted small">{usd(a.drawdown_left)} sur {usd(a.max_drawdown)}{a.daily_loss !== null && <> · perte journalière max {usd(a.daily_loss)}</>}</p>
-        <p className="small" role="status">{status}</p>
+        <p className="small" role="status">{!lossesOk ? 'La perte tolérée doit être de 1 R au minimum.'
+          : dirty ? `Pas encore enregistré : donnera ${usd(propRisk({ ...a, drawdown_left: value, risk_pct: riskPct }).amount)} par trade.` : status}</p>
       </form>
 
       <div className="actions">
@@ -120,7 +131,7 @@ function AccountCard({ account: a, onUpdate, onEdit, onDelete }: {
 function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSave: (a: PropAccountInput) => Promise<boolean>; onDone: () => void }) {
   const [f, setF] = useState({
     name: account?.name ?? '', size: text(account?.size), max: text(account?.max_drawdown),
-    left: text(account?.drawdown_left), daily: text(account?.daily_loss), risk: text(account?.risk_pct ?? 10),
+    left: text(account?.drawdown_left), daily: text(account?.daily_loss), losses: text(rFromPct(account?.risk_pct ?? 10)),
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -129,7 +140,7 @@ function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSav
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    const size = num(f.size), max = num(f.max), risk = num(f.risk)
+    const size = num(f.size), max = num(f.max), losses = num(f.losses)
     const left = f.left.trim() ? num(f.left) : max   // compte neuf : tout le drawdown est disponible
     const daily = f.daily.trim() ? num(f.daily) : null
     const positive = (n: number) => n > 0 && n < Infinity
@@ -138,13 +149,14 @@ function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSav
         : !positive(max) ? 'Indique le drawdown max, ex. 2000.'
           : !(left >= 0 && left < Infinity) ? 'Le drawdown restant doit être un nombre, 0 au minimum.'
             : daily !== null && !positive(daily) ? 'La perte journalière doit être un nombre positif, ou rester vide.'
-              : !(risk > 0 && risk <= 100) ? 'Le risque doit être compris entre 0 et 100 %.' : null
+              : !(losses >= 1 && losses < Infinity) ? 'La perte tolérée doit être de 1 R au minimum.' : null
     setError(problem)
     if (problem) return
     setBusy(true)
     // Changer une règle ne rajeunit pas un drawdown qui n'a pas été revu.
     const updatedAt = account && left === account.drawdown_left ? account.drawdown_updated_at : new Date().toISOString()
-    const ok = await onSave({ name: f.name.trim(), size, max_drawdown: max, drawdown_left: left, daily_loss: daily, risk_pct: risk, drawdown_updated_at: updatedAt })
+    const ok = await onSave({ name: f.name.trim(), size, max_drawdown: max, drawdown_left: left, daily_loss: daily,
+      risk_pct: account && losses === rFromPct(account.risk_pct) ? account.risk_pct : pctFromR(losses), drawdown_updated_at: updatedAt })
     setBusy(false)
     if (ok) onDone()
   }
@@ -164,9 +176,9 @@ function AccountForm({ account, onSave, onDone }: { account?: PropAccount; onSav
         {field('Perte par jour max ($)', 'daily', 'facultatif')}
       </div>
       <div className="fld">
-        {field('Risque par trade (% du drawdown restant)', 'risk', 'ex. 10')}
+        {field('Perte tolérée avant de vider le drawdown (R)', 'losses', 'ex. 10')}
         <div className="chips">
-          {RISKS.map(r => <button key={r} type="button" className={'chip' + (f.risk === r ? ' on' : '')} aria-pressed={f.risk === r} onClick={() => set('risk', r)}>{r} %</button>)}
+          {LOSSES.map(r => <button key={r} type="button" className={'chip' + (f.losses === r ? ' on' : '')} aria-pressed={f.losses === r} onClick={() => set('losses', r)}>{r} R</button>)}
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}

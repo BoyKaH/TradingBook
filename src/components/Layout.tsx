@@ -193,7 +193,7 @@ export function Layout() {
           {mode === 'backtest' && <NavLink to="/analyse">Analyse</NavLink>}
           <NavLink to="/sessions">Sessions</NavLink>
           <NavLink to="/colonnes">Colonnes</NavLink>
-          <NavLink to="/comptes">Comptes</NavLink>
+          <NavLink to="/comptes">Risk Propfirm</NavLink>
           {pea && <NavLink to="/pea">PEA</NavLink>}
         </nav>
         <div className="topbar-right">

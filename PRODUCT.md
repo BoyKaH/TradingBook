@@ -29,7 +29,7 @@ Outil sur mesure pour une seule méthode et un seul trader : les critères de sa
 ## Capabilities and Constraints
 
 - **Colonnes libres (engagement ferme)** : les critères de saisie sont définis par l'utilisateur dans l'onglet Colonnes (types texte, nombre, liste, choix multiple, options exclusives). Le modèle ICT fourni n'est qu'un point de départ ; rien dans l'app ne doit supposer ces colonnes précises.
-- Pages actuelles : Sessions, Saisie, Colonnes, Dashboard, Analyse, Comptes (risque par trade des comptes propfirm, en $), PEA.
+- Pages actuelles : Sessions, Saisie, Colonnes, Dashboard, Analyse, Risk Propfirm (risque par trade des comptes propfirm, en $), PEA.
 - Résultats actuellement exprimés en R (R target, R max, issue TP / SL / BE, issue sans BE) ; le risque en % du compte n'intervient que dans le Monte-Carlo.
 - Stack : React + TypeScript (Vite), Supabase (Postgres + auth, RLS), hébergé sur GitHub Pages via GitHub Actions à chaque push sur `main`. Pas de backend propre.
 - Backtest : ordinateur uniquement (la saisie se fait à côté du graphique de replay). Journal de trading : ordinateur **et téléphone**, utilisable au doigt (décidé le 2026-12-07, remplace « ordinateur uniquement » du 2026-12-06).

@@ -72,7 +72,7 @@ export interface PropAccount {
   max_drawdown: number
   drawdown_left: number
   daily_loss: number | null
-  risk_pct: number                // % du drawdown restant risqué par trade
+  risk_pct: number                // % du drawdown restant risqué par trade ; affiché en R tolérés (voir lib/prop.ts)
   drawdown_updated_at: string
   created_at: string
 }

@@ -15,6 +15,10 @@ export function propRisk(a: Pick<PropAccount, 'drawdown_left' | 'risk_pct' | 'da
   return { amount, capped, losses: amount > 0 ? Math.floor(a.drawdown_left / amount) : 0 }
 }
 
+// On choisit un nombre de R de perte toléré ; la base garde la part équivalente du drawdown (10 R = 10 %, 20 R = 5 %).
+export const pctFromR = (r: number) => 100 / r
+export const rFromPct = (pct: number) => Math.round(10_000 / pct) / 100
+
 const DAY = 86_400_000
 /** Un drawdown noté depuis plus d'un jour n'est plus fiable pour calculer un risque. */
 export const isStale = (updatedAt: string, now = Date.now()) => now - Date.parse(updatedAt) > DAY
